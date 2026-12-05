@@ -179,7 +179,10 @@ mod tests {
 
     #[test]
     fn nice_ticks_cover_range() {
-        assert_eq!(nice_ticks(0.0, 100.0, 5), vec![0.0, 20.0, 40.0, 60.0, 80.0, 100.0]);
+        assert_eq!(
+            nice_ticks(0.0, 100.0, 5),
+            vec![0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+        );
         assert_eq!(nice_ticks(0.0, 7.0, 4), vec![0.0, 2.0, 4.0, 6.0]);
         assert_eq!(nice_ticks(0.0, 0.0, 4), vec![0.0]);
     }

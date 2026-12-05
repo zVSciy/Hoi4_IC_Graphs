@@ -65,7 +65,8 @@ pub struct RankingsPage {
 
 impl RankingsPage {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
-        let source_dropdown = cx.new(|_| Dropdown::new("rank-source", px(220.)).placeholder("No data"));
+        let source_dropdown =
+            cx.new(|_| Dropdown::new("rank-source", px(220.)).placeholder("No data"));
         let measure_dropdown = cx.new(|_| Dropdown::new("rank-measure", px(200.)));
         let smoothing = state.read(cx).settings.smoothing_days.max(1);
         let subscriptions = vec![
@@ -99,7 +100,9 @@ impl RankingsPage {
     }
 
     fn scrub(&mut self, position: Point<Pixels>, last: usize, cx: &mut Context<Self>) {
-        let Some(bounds) = self.slider.get() else { return };
+        let Some(bounds) = self.slider.get() else {
+            return;
+        };
         let t = ((position.x - bounds.left()) / bounds.size.width).clamp(0.0, 1.0);
         let day = (t * last as f32).round() as usize;
         self.day = (day != last).then_some(day);
@@ -314,7 +317,9 @@ impl RankingsPage {
             let delay = 0.02 * i.min(25) as f32;
             let total = anim::SLOW.as_secs_f32() + delay;
             let easing = move |t: f32| {
-                anim::ease_out_cubic(((t * total - delay) / anim::SLOW.as_secs_f32()).clamp(0.0, 1.0))
+                anim::ease_out_cubic(
+                    ((t * total - delay) / anim::SLOW.as_secs_f32()).clamp(0.0, 1.0),
+                )
             };
             div()
                 .flex()
@@ -331,7 +336,11 @@ impl RankingsPage {
                         .font_family(theme::DISPLAY)
                         .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(if i < 3 { theme::accent_text() } else { theme::text_faint() })
+                        .text_color(if i < 3 {
+                            theme::accent_text()
+                        } else {
+                            theme::text_faint()
+                        })
                         .child(format!("{}", i + 1)),
                 )
                 .child(
@@ -349,7 +358,11 @@ impl RankingsPage {
                         .truncate()
                         .text_size(px(13.))
                         .text_color(theme::text())
-                        .child(if name == tag.to_string() { String::new() } else { name }),
+                        .child(if name == tag.to_string() {
+                            String::new()
+                        } else {
+                            name
+                        }),
                 )
                 .child(
                     div()
@@ -372,7 +385,10 @@ impl RankingsPage {
                                 .bg(color)
                                 .w(relative(fraction))
                                 .with_animation(
-                                    ElementId::from((SharedString::from(format!("{key}-{tag}")), i)),
+                                    ElementId::from((
+                                        SharedString::from(format!("{key}-{tag}")),
+                                        i,
+                                    )),
                                     Animation::new(Duration::from_secs_f32(total))
                                         .with_easing(easing),
                                     move |this, t| this.w(relative(fraction * t)),

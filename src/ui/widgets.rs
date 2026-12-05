@@ -6,9 +6,9 @@ use std::{
 };
 
 use gpui::{
-    Animation, AnimationExt, App, ClickEvent, Context, Div, ElementId, EventEmitter,
-    FontWeight, Hsla, IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Stateful,
-    Styled, Window, anchored, deferred, div, prelude::*, px,
+    Animation, AnimationExt, App, ClickEvent, Context, Div, ElementId, EventEmitter, FontWeight,
+    Hsla, IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Stateful, Styled, Window,
+    anchored, deferred, div, prelude::*, px,
 };
 
 use super::{
@@ -131,15 +131,11 @@ pub fn sweep_bar(id: impl Into<ElementId>, color: Hsla) -> impl IntoElement {
 
 /// Fades and lifts content in when it first appears (keyed by `id`).
 pub fn rise_in(id: impl Into<ElementId>, child: impl IntoElement) -> impl IntoElement {
-    div()
-        .relative()
-        .size_full()
-        .child(child)
-        .with_animation(
-            id,
-            Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
-            |this, t| this.opacity(t).top(px(10. * (1. - t))),
-        )
+    div().relative().size_full().child(child).with_animation(
+        id,
+        Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
+        |this, t| this.opacity(t).top(px(10. * (1. - t))),
+    )
 }
 
 // ----- tooltip ----------------------------------------------------------------
@@ -488,22 +484,18 @@ pub fn checkbox(id: impl Into<SharedString>, checked: bool, accent: Hsla) -> Div
         .justify_center()
         .rounded(px(4.))
         .border_1()
-        .border_color(if checked { accent } else { theme::line_strong() })
-        .bg(if checked {
+        .border_color(if checked {
             accent
         } else {
-            theme::ink()
+            theme::line_strong()
         })
+        .bg(if checked { accent } else { theme::ink() })
         .when(checked, |this| {
-            this.child(
-                Icon::Check
-                    .el(px(12.), theme::ink())
-                    .with_animation(
-                        ElementId::from((id, 1usize)),
-                        Animation::new(anim::MEDIUM),
-                        |svg, t| svg.size(px(12. * anim::ease_out_back(t).max(0.01))),
-                    ),
-            )
+            this.child(Icon::Check.el(px(12.), theme::ink()).with_animation(
+                ElementId::from((id, 1usize)),
+                Animation::new(anim::MEDIUM),
+                |svg, t| svg.size(px(12. * anim::ease_out_back(t).max(0.01))),
+            ))
         })
 }
 
@@ -605,9 +597,7 @@ pub fn stepper(
             side(ElementId::from((id, 0usize)), "−", !disabled && value > min).when(
                 !disabled && value > min,
                 |this| {
-                    this.on_click(move |_, w, cx| {
-                        dec(value.saturating_sub(step).max(min), w, cx)
-                    })
+                    this.on_click(move |_, w, cx| dec(value.saturating_sub(step).max(min), w, cx))
                 },
             ),
         )
@@ -697,36 +687,37 @@ impl Render for Dropdown {
             .cloned()
             .unwrap_or_else(|| self.placeholder.clone());
         let open = self.open;
-        let trigger = div()
-            .id(ElementId::from((self.id.clone(), 0usize)))
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .w(self.width)
-            .h(px(30.))
-            .px(px(10.))
-            .rounded_md()
-            .border_1()
-            .border_color(if open {
-                theme::accent()
-            } else {
-                theme::line_strong()
-            })
-            .bg(theme::ink())
-            .cursor_pointer()
-            .hover(|s| s.border_color(theme::accent().opacity(0.6)))
-            .text_size(px(13.))
-            .text_color(theme::text())
-            .child(div().truncate().child(current))
-            .child(
-                Icon::ChevronDown
-                    .el(px(14.), theme::text_muted())
-                    .with_transformation(gpui::Transformation::rotate(gpui::percentage(
-                        if open { 0.5 } else { 0.0 },
-                    ))),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)));
+        let trigger =
+            div()
+                .id(ElementId::from((self.id.clone(), 0usize)))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .w(self.width)
+                .h(px(30.))
+                .px(px(10.))
+                .rounded_md()
+                .border_1()
+                .border_color(if open {
+                    theme::accent()
+                } else {
+                    theme::line_strong()
+                })
+                .bg(theme::ink())
+                .cursor_pointer()
+                .hover(|s| s.border_color(theme::accent().opacity(0.6)))
+                .text_size(px(13.))
+                .text_color(theme::text())
+                .child(div().truncate().child(current))
+                .child(
+                    Icon::ChevronDown
+                        .el(px(14.), theme::text_muted())
+                        .with_transformation(gpui::Transformation::rotate(gpui::percentage(
+                            if open { 0.5 } else { 0.0 },
+                        ))),
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)));
 
         let menu = open.then(|| {
             let items = self.options.iter().enumerate().map(|(i, text)| {
@@ -742,10 +733,16 @@ impl Render for Dropdown {
                     .rounded(px(5.))
                     .cursor_pointer()
                     .text_size(px(13.))
-                    .text_color(if active { theme::accent_text() } else { theme::text() })
+                    .text_color(if active {
+                        theme::accent_text()
+                    } else {
+                        theme::text()
+                    })
                     .hover(|s| s.bg(theme::hover()))
                     .child(div().truncate().child(text.clone()))
-                    .when(active, |this| this.child(icon(Icon::Check, theme::accent_text())))
+                    .when(active, |this| {
+                        this.child(icon(Icon::Check, theme::accent_text()))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open = false;
                         this.selected = Some(i);

@@ -42,9 +42,9 @@ pub fn run(initial_files: Vec<PathBuf>) -> Result<(), String> {
                 app_id: Some("hoi4-ic-graphs".into()),
                 ..Default::default()
             };
-            if let Err(err) =
-                cx.open_window(options, |window, cx| cx.new(|cx| shell::Shell::new(state, window, cx)))
-            {
+            if let Err(err) = cx.open_window(options, |window, cx| {
+                cx.new(|cx| shell::Shell::new(state, window, cx))
+            }) {
                 log::error!("Could not open the main window: {err}");
                 cx.quit();
                 return;

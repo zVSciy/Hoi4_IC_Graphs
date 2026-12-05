@@ -18,7 +18,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::dialogs;
 use crate::{
     analysis::{
-        self, Align, Group, GraphData, Source,
+        self, Align, GraphData, Group, Source,
         factions::{self, CountryLists, Grouping, Labels},
         rankings,
     },
@@ -479,11 +479,7 @@ impl AppState {
 
     /// Starts parsing `path` into `slot` on a worker thread.
     pub fn load(&mut self, slot: usize, path: PathBuf, cx: &mut Context<Self>) {
-        self.set_status(format!(
-            "Loading File {}: {}…",
-            slot + 1,
-            file_name(&path)
-        ));
+        self.set_status(format!("Loading File {}: {}…", slot + 1, file_name(&path)));
         self.files[slot] = FileSlot {
             source: Some(SlotSource::File(path.clone())),
             state: LoadState::Loading,
@@ -1052,7 +1048,10 @@ impl AppState {
             Ok(outcome) => outcome,
             Err(err) => {
                 return self.fail(
-                    format!("Could not save File {} to the game library: {err}", slot + 1),
+                    format!(
+                        "Could not save File {} to the game library: {err}",
+                        slot + 1
+                    ),
                     cx,
                 );
             }
@@ -1259,8 +1258,7 @@ impl AppState {
                     }
                 }
                 this.refresh_library();
-                let message =
-                    format!("Imported {added} game(s); {known} already in the library.");
+                let message = format!("Imported {added} game(s); {known} already in the library.");
                 this.set_status(message.clone());
                 this.toast(ToastKind::Success, message, cx);
                 if !failed.is_empty() {

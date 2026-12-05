@@ -277,8 +277,7 @@ impl ChartView {
     /// visible, since shares are among the visible ones).
     fn refresh(&mut self) {
         let (tab, view, hidden) = &self.built_for;
-        if *tab != self.tab || *view != self.view || (self.view.share && *hidden != self.hidden)
-        {
+        if *tab != self.tab || *view != self.view || (self.view.share && *hidden != self.hidden) {
             self.rebuild();
         }
     }
@@ -475,7 +474,11 @@ impl ChartView {
             .map(|m| SharedString::from(m.label()))
             .collect();
         let metrics = self.metrics.clone();
-        let tab_index = self.metrics.iter().position(|m| *m == self.tab).unwrap_or(0);
+        let tab_index = self
+            .metrics
+            .iter()
+            .position(|m| *m == self.tab)
+            .unwrap_or(0);
         let smoothing_labels: Vec<SharedString> = SMOOTHING
             .iter()
             .map(|&d| {
@@ -515,7 +518,9 @@ impl ChartView {
                         "smooth",
                         &smoothing_labels,
                         smoothing_index,
-                        move |i, _, cx| e2.update(cx, |this, cx| this.set_smoothing(SMOOTHING[i], cx)),
+                        move |i, _, cx| {
+                            e2.update(cx, |this, cx| this.set_smoothing(SMOOTHING[i], cx))
+                        },
                     )),
             )
             .child(
@@ -625,13 +630,11 @@ impl ChartView {
                     } else {
                         color.opacity(if hovered { 0.18 } else { 0.08 })
                     })
-                    .child(
-                        div()
-                            .w(px(10.))
-                            .h(px(3.))
-                            .rounded_full()
-                            .bg(if hidden { theme::text_faint() } else { color }),
-                    )
+                    .child(div().w(px(10.)).h(px(3.)).rounded_full().bg(if hidden {
+                        theme::text_faint()
+                    } else {
+                        color
+                    }))
                     .child(
                         div()
                             .text_size(px(12.))
@@ -690,10 +693,7 @@ impl ChartView {
                 if share { " share" } else { "" }
             )
         } else {
-            format!(
-                "Cumulative {label} IC{}",
-                if share { " share" } else { "" }
-            )
+            format!("Cumulative {label} IC{}", if share { " share" } else { "" })
         };
         let paint = PlotPaint {
             prepared: self.prepared.clone(),
@@ -966,7 +966,10 @@ impl PlotPaint {
         canvas(
             move |bounds, _, _| {
                 let inner = Bounds::new(
-                    point(bounds.left() + px(MARGIN_LEFT), bounds.top() + px(MARGIN_TOP)),
+                    point(
+                        bounds.left() + px(MARGIN_LEFT),
+                        bounds.top() + px(MARGIN_TOP),
+                    ),
                     size(
                         (bounds.size.width - px(MARGIN_LEFT + MARGIN_RIGHT)).max(px(10.)),
                         (bounds.size.height - px(MARGIN_TOP + MARGIN_BOTTOM)).max(px(10.)),

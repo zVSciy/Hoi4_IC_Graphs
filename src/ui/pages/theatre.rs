@@ -73,7 +73,10 @@ impl TheatrePage {
                         .text_color(theme::text_muted())
                         .child("Parsing…"),
                 )
-                .child(widgets::sweep_bar(ElementId::from(("load-sweep", slot)), accent))
+                .child(widgets::sweep_bar(
+                    ElementId::from(("load-sweep", slot)),
+                    accent,
+                ))
                 .into_any_element(),
             LoadState::Ready { data, .. } => {
                 let dates = data.dates();
@@ -134,11 +137,15 @@ impl TheatrePage {
             .min_w(px(0.))
             .relative()
             .overflow_hidden()
-            .child(div().absolute().top_0().left_0().right_0().h(px(2.)).bg(if loaded {
-                accent
-            } else {
-                theme::line()
-            }))
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(2.))
+                    .bg(if loaded { accent } else { theme::line() }),
+            )
             .child(
                 div()
                     .p_4()
@@ -226,7 +233,14 @@ impl TheatrePage {
         let selected_count = state.selected_tags().len();
 
         // Gather everything from the state first; building elements needs `cx`.
-        type Column = (usize, String, Hsla, usize, usize, Vec<(Tag, Option<String>, bool)>);
+        type Column = (
+            usize,
+            String,
+            Hsla,
+            usize,
+            usize,
+            Vec<(Tag, Option<String>, bool)>,
+        );
         let column_data: Vec<Column> = columns
             .iter()
             .enumerate()
@@ -339,7 +353,11 @@ impl TheatrePage {
                 .rounded_md()
                 .border_1()
                 .cursor_pointer()
-                .border_color(if selected { color.opacity(0.7) } else { theme::line() })
+                .border_color(if selected {
+                    color.opacity(0.7)
+                } else {
+                    theme::line()
+                })
                 .bg(if selected {
                     color.opacity(0.18)
                 } else {
@@ -451,27 +469,24 @@ impl TheatrePage {
         } else {
             "Factions"
         };
-        let make = |id: &'static str,
-                    label: String,
-                    icon: Icon,
-                    request: GraphRequest,
-                    primary: bool| {
-            let blocker = state.blocker(request);
-            let handle = self.state.clone();
-            let mut b = button(id, label)
-                .icon(icon)
-                .large()
-                .full_width()
-                .disabled(blocker.is_some())
-                .on_click(move |_, _, cx| handle.update(cx, |s, cx| s.generate(request, cx)));
-            if primary {
-                b = b.primary();
-            }
-            if let Some(reason) = blocker {
-                b = b.tooltip(reason);
-            }
-            b
-        };
+        let make =
+            |id: &'static str, label: String, icon: Icon, request: GraphRequest, primary: bool| {
+                let blocker = state.blocker(request);
+                let handle = self.state.clone();
+                let mut b = button(id, label)
+                    .icon(icon)
+                    .large()
+                    .full_width()
+                    .disabled(blocker.is_some())
+                    .on_click(move |_, _, cx| handle.update(cx, |s, cx| s.generate(request, cx)));
+                if primary {
+                    b = b.primary();
+                }
+                if let Some(reason) = blocker {
+                    b = b.tooltip(reason);
+                }
+                b
+            };
         let group_box = |title: &'static str, a: widgets::Button, b: widgets::Button| {
             div()
                 .flex_1()

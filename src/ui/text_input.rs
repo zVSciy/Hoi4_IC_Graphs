@@ -5,6 +5,7 @@
 
 use std::ops::Range;
 
+use gpui::ContentMask;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity,
     EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding,
@@ -12,7 +13,6 @@ use gpui::{
     ShapedLine, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div,
     fill, point, prelude::*, px, relative, size,
 };
-use gpui::ContentMask;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::theme;
@@ -597,14 +597,8 @@ impl Element for TextElement {
             (
                 Some(fill(
                     Bounds::from_corners(
-                        point(
-                            left + line.x_for_index(selected_range.start),
-                            bounds.top(),
-                        ),
-                        point(
-                            left + line.x_for_index(selected_range.end),
-                            bounds.bottom(),
-                        ),
+                        point(left + line.x_for_index(selected_range.start), bounds.top()),
+                        point(left + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
                     theme::accent().opacity(0.3),
                 )),

@@ -79,7 +79,13 @@ pub fn capture(window: &Window, region: Bounds<Pixels>) -> Result<RgbaImage, Str
         let mut pixels = Vec::new();
         let printed = PrintWindow(hwnd, memory_dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != 0;
         let mut ok = printed && read(&mut pixels);
-        if !ok || pixels.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]) {
+        if !ok
+            || pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| p[..3] == [0, 0, 0])
+        {
             // Fall back to the screen.
             let screen = GetDC(std::ptr::null_mut());
             let mut origin = POINT { x: 0, y: 0 };

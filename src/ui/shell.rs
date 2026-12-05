@@ -4,9 +4,9 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Animation, AnimationExt, Context, ElementId, Entity, ExternalPaths, FontWeight,
-    ScrollStrategy, SharedString, Subscription, UniformListScrollHandle, Window,
-    WindowControlArea, div, prelude::*, px, uniform_list,
+    Animation, AnimationExt, Context, ElementId, Entity, ExternalPaths, FontWeight, ScrollStrategy,
+    SharedString, Subscription, UniformListScrollHandle, Window, WindowControlArea, div,
+    prelude::*, px, uniform_list,
 };
 
 use super::{
@@ -141,27 +141,28 @@ impl Shell {
     // ----- chrome --------------------------------------------------------------
 
     fn title_bar(&self, window: &mut Window) -> impl IntoElement {
-        let caption = |id: &'static str, glyph: &'static str, area: WindowControlArea, close: bool| {
-            div()
-                .id(id)
-                .w(px(46.))
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .font_family(theme::CAPTION_ICONS)
-                .text_size(px(10.))
-                .text_color(theme::text_muted())
-                .window_control_area(area)
-                .hover(move |s| {
-                    if close {
-                        s.bg(gpui::rgb(0xc42b1c)).text_color(gpui::white())
-                    } else {
-                        s.bg(theme::hover()).text_color(theme::text())
-                    }
-                })
-                .child(glyph)
-        };
+        let caption =
+            |id: &'static str, glyph: &'static str, area: WindowControlArea, close: bool| {
+                div()
+                    .id(id)
+                    .w(px(46.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .font_family(theme::CAPTION_ICONS)
+                    .text_size(px(10.))
+                    .text_color(theme::text_muted())
+                    .window_control_area(area)
+                    .hover(move |s| {
+                        if close {
+                            s.bg(gpui::rgb(0xc42b1c)).text_color(gpui::white())
+                        } else {
+                            s.bg(theme::hover()).text_color(theme::text())
+                        }
+                    })
+                    .child(glyph)
+            };
         let maximize = if window.is_maximized() {
             "\u{E923}"
         } else {
@@ -265,11 +266,22 @@ impl Shell {
                 .cursor_pointer()
                 .text_size(px(14.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(if active { theme::text() } else { theme::text_muted() })
+                .text_color(if active {
+                    theme::text()
+                } else {
+                    theme::text_muted()
+                })
                 .when(!active, |this| {
                     this.hover(|s| s.bg(theme::raised()).text_color(theme::text()))
                 })
-                .child(icon.el(px(17.), if active { theme::accent_text() } else { theme::text_faint() }))
+                .child(icon.el(
+                    px(17.),
+                    if active {
+                        theme::accent_text()
+                    } else {
+                        theme::text_faint()
+                    },
+                ))
                 .child(div().flex_1().child(page.title()))
                 .children(trailing)
                 .on_click(cx.listener(move |this, _, _, cx| this.navigate(page, cx)))
@@ -333,45 +345,42 @@ impl Shell {
             .update(cx, |d, cx| d.set(options, selected, cx));
         let state = self.state.read(cx);
 
-        let (dot, line, color): (gpui::AnyElement, String, gpui::Hsla) = if !state.settings.watch_game
-        {
-            (
-                widgets::dot(theme::text_faint()).into_any_element(),
-                "Game watching is off".into(),
-                theme::text_faint(),
-            )
-        } else {
-            match (&state.automation.game, &state.automation.dll) {
-                (None, _) => (
+        let (dot, line, color): (gpui::AnyElement, String, gpui::Hsla) =
+            if !state.settings.watch_game {
+                (
                     widgets::dot(theme::text_faint()).into_any_element(),
-                    "HOI4 is not running".into(),
+                    "Game watching is off".into(),
                     theme::text_faint(),
-                ),
-                (Some(game), Some(_)) => {
-                    let version = game.version.as_deref().unwrap_or("?");
-                    let text = match state.automation.inject_at {
-                        Some(at) => format!(
-                            "HOI4 {version} · collecting in {} s",
-                            at.saturating_duration_since(Instant::now()).as_secs()
-                        ),
-                        None => format!("HOI4 {version} is running"),
-                    };
-                    (
-                        widgets::pulse_dot("game-dot", theme::success()).into_any_element(),
-                        text,
-                        theme::success(),
-                    )
-                }
-                (Some(game), None) => (
-                    widgets::dot(theme::danger()).into_any_element(),
-                    format!(
-                        "No DLL for HOI4 {}",
-                        game.version.as_deref().unwrap_or("?")
+                )
+            } else {
+                match (&state.automation.game, &state.automation.dll) {
+                    (None, _) => (
+                        widgets::dot(theme::text_faint()).into_any_element(),
+                        "HOI4 is not running".into(),
+                        theme::text_faint(),
                     ),
-                    theme::danger(),
-                ),
-            }
-        };
+                    (Some(game), Some(_)) => {
+                        let version = game.version.as_deref().unwrap_or("?");
+                        let text = match state.automation.inject_at {
+                            Some(at) => format!(
+                                "HOI4 {version} · collecting in {} s",
+                                at.saturating_duration_since(Instant::now()).as_secs()
+                            ),
+                            None => format!("HOI4 {version} is running"),
+                        };
+                        (
+                            widgets::pulse_dot("game-dot", theme::success()).into_any_element(),
+                            text,
+                            theme::success(),
+                        )
+                    }
+                    (Some(game), None) => (
+                        widgets::dot(theme::danger()).into_any_element(),
+                        format!("No DLL for HOI4 {}", game.version.as_deref().unwrap_or("?")),
+                        theme::danger(),
+                    ),
+                }
+            };
         let injecting = state.injecting;
         let admin = state.admin_menu;
         let (collect, attach) = (self.state.clone(), self.state.clone());
@@ -455,24 +464,20 @@ impl Shell {
             .border_t_1()
             .border_color(theme::line())
             .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .relative()
-                            .truncate()
-                            .text_size(px(12.))
-                            .text_color(theme::text_muted())
-                            .child(status)
-                            // Each new message slides up into place.
-                            .with_animation(
-                                ElementId::from(("status", serial)),
-                                Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
-                                |this, t| this.opacity(t).top(px(8. * (1. - t))),
-                            ),
-                    ),
+                div().flex_1().min_w(px(0.)).overflow_hidden().child(
+                    div()
+                        .relative()
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(theme::text_muted())
+                        .child(status)
+                        // Each new message slides up into place.
+                        .with_animation(
+                            ElementId::from(("status", serial)),
+                            Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
+                            |this, t| this.opacity(t).top(px(8. * (1. - t))),
+                        ),
+                ),
             )
             .when_some(update, |this, update| {
                 let url = update.url.clone();
@@ -602,7 +607,15 @@ impl Shell {
                     .shadow_lg()
                     .cursor_pointer()
                     .overflow_hidden()
-                    .child(div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(color))
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(px(3.))
+                            .bg(color),
+                    )
                     .child(icon.el(px(16.), color))
                     .child(
                         div()

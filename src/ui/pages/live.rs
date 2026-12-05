@@ -161,7 +161,11 @@ impl LivePage {
                     data.dates().len().to_string(),
                     theme::text(),
                 ));
-                tiles.push(("Nations".into(), data.tags().len().to_string(), theme::text()));
+                tiles.push((
+                    "Nations".into(),
+                    data.tags().len().to_string(),
+                    theme::text(),
+                ));
                 for metric in Metric::ALL.into_iter().filter(|&m| data.has_metric(m)) {
                     tiles.push((
                         format!("{} IC today", metric.token()).into(),
@@ -183,31 +187,37 @@ impl LivePage {
         div()
             .flex()
             .gap_3()
-            .children(tiles.into_iter().enumerate().map(|(i, (title, value, color))| {
-                widgets::card()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .px_4()
-                    .py_3()
-                    .gap_1()
-                    .child(widgets::label(title))
-                    .child(
-                        div()
-                            .id(ElementId::from((SharedString::from(value.clone()), i)))
-                            .font_family(theme::DISPLAY)
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(color)
-                            .truncate()
-                            .child(value.clone())
-                            // A changed value rises into place.
-                            .with_animation(
-                                ElementId::from((SharedString::from(value), 100 + i)),
-                                Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
-                                |this, t| this.opacity(t).mt(px(6. * (1. - t))),
-                            ),
-                    )
-            }))
+            .children(
+                tiles
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (title, value, color))| {
+                        widgets::card()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .px_4()
+                            .py_3()
+                            .gap_1()
+                            .child(widgets::label(title))
+                            .child(
+                                div()
+                                    .id(ElementId::from((SharedString::from(value.clone()), i)))
+                                    .font_family(theme::DISPLAY)
+                                    .text_size(px(24.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(color)
+                                    .truncate()
+                                    .child(value.clone())
+                                    // A changed value rises into place.
+                                    .with_animation(
+                                        ElementId::from((SharedString::from(value), 100 + i)),
+                                        Animation::new(anim::MEDIUM)
+                                            .with_easing(anim::ease_out_cubic),
+                                        |this, t| this.opacity(t).mt(px(6. * (1. - t))),
+                                    ),
+                            )
+                    }),
+            )
     }
 }
 
@@ -257,7 +267,11 @@ impl Render for LivePage {
                         ),
                 )
                 .when(monitoring, |this| {
-                    this.child(div().w(px(220.)).child(widgets::sweep_bar("live-wait", theme::accent())))
+                    this.child(
+                        div()
+                            .w(px(220.))
+                            .child(widgets::sweep_bar("live-wait", theme::accent())),
+                    )
                 })
                 .into_any_element(),
         };

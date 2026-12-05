@@ -1,8 +1,8 @@
 //! Library: browse, annotate and compare stored games.
 
 use gpui::{
-    Animation, AnimationExt, Context, Focusable, ElementId, Entity, FontWeight, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    Animation, AnimationExt, Context, ElementId, Entity, Focusable, FontWeight, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use rustc_hash::FxHashMap;
 
@@ -110,11 +110,12 @@ impl LibraryPage {
                     let version = make("1.15.4", &game.version, true, window, cx);
                     let notes = make("notes", &game.notes, false, window, cx);
                     let id = game.id;
-                    let commit = move |this: &mut Self, _, event: &InputEvent, cx: &mut Context<Self>| {
-                        if *event == InputEvent::Committed {
-                            this.commit(id, cx);
-                        }
-                    };
+                    let commit =
+                        move |this: &mut Self, _, event: &InputEvent, cx: &mut Context<Self>| {
+                            if *event == InputEvent::Committed {
+                                this.commit(id, cx);
+                            }
+                        };
                     let subscriptions = [
                         cx.subscribe(&name, commit),
                         cx.subscribe(&version, commit),
@@ -135,7 +136,9 @@ impl LibraryPage {
     }
 
     fn commit(&mut self, id: i64, cx: &mut Context<Self>) {
-        let Some(row) = self.rows.get(&id) else { return };
+        let Some(row) = self.rows.get(&id) else {
+            return;
+        };
         let (name, version, notes) = (
             row.name.read(cx).text(),
             row.version.read(cx).text(),
@@ -150,11 +153,7 @@ impl LibraryPage {
         games
             .iter()
             .filter(|g| {
-                g.matches(query)
-                    && self
-                        .filter_version
-                        .as_ref()
-                        .is_none_or(|v| &g.version == v)
+                g.matches(query) && self.filter_version.as_ref().is_none_or(|v| &g.version == v)
             })
             .collect()
     }
@@ -230,7 +229,9 @@ impl LibraryPage {
             .border_b_1()
             .border_color(theme::line())
             .children(COLUMNS.iter().map(|(title, width)| {
-                cell(*width).child(widgets::label(*title)).into_any_element()
+                cell(*width)
+                    .child(widgets::label(*title))
+                    .into_any_element()
             }));
         let rows = games.iter().enumerate().map(|(index, game)| {
             let id = game.id;
@@ -329,7 +330,11 @@ impl LibraryPage {
                         div()
                             .id(ElementId::from(("tick", id as u64)))
                             .cursor_pointer()
-                            .child(widgets::checkbox(format!("game-{id}"), ticked, theme::accent()))
+                            .child(widgets::checkbox(
+                                format!("game-{id}"),
+                                ticked,
+                                theme::accent(),
+                            ))
                             .on_click(move |_, _, cx| {
                                 toggle.update(cx, |s, cx| s.toggle_library_game(id, cx))
                             }),
@@ -347,7 +352,11 @@ impl LibraryPage {
                                 .text_size(px(12.))
                                 .text_color(theme::text())
                                 .whitespace_nowrap()
-                                .child(format!("{} → {}", date(game.first_day), date(game.last_day))),
+                                .child(format!(
+                                    "{} → {}",
+                                    date(game.first_day),
+                                    date(game.last_day)
+                                )),
                         )
                         .child(
                             div()
@@ -394,7 +403,11 @@ impl LibraryPage {
                             library::format_local(game.saved_at),
                             game.source_path,
                             game.stored_bytes / 1024,
-                            if game.has_civ { " · has civilian data" } else { "" }
+                            if game.has_civ {
+                                " · has civilian data"
+                            } else {
+                                ""
+                            }
                         ))),
                 )
                 .child(cell(COLUMNS[7].1).child(inputs.notes.clone()))
@@ -402,39 +415,45 @@ impl LibraryPage {
                 // Rows cascade in.
                 .with_animation(
                     ElementId::from(("game-row-in", id as u64)),
-                    Animation::new(anim::MEDIUM + std::time::Duration::from_millis(18 * index.min(15) as u64))
-                        .with_easing(stagger(index)),
+                    Animation::new(
+                        anim::MEDIUM + std::time::Duration::from_millis(18 * index.min(15) as u64),
+                    )
+                    .with_easing(stagger(index)),
                     |this, t| this.opacity(t),
                 )
                 .into_any_element()
         });
-        widgets::card().flex_1().min_h(px(0.)).overflow_hidden().child(
-            div()
-                .id("games-hscroll")
-                .flex_1()
-                .min_h(px(0.))
-                .flex()
-                .flex_col()
-                .overflow_x_scroll()
-                .child(
-                    div()
-                        .min_w(px(TABLE_MIN_WIDTH))
-                        .w_full()
-                        .flex_1()
-                        .min_h(px(0.))
-                        .flex()
-                        .flex_col()
-                        .child(header)
-                        .child(
-                            div()
-                                .id("games-scroll")
-                                .flex_1()
-                                .min_h(px(0.))
-                                .overflow_y_scroll()
-                                .children(rows),
-                        ),
-                ),
-        )
+        widgets::card()
+            .flex_1()
+            .min_h(px(0.))
+            .overflow_hidden()
+            .child(
+                div()
+                    .id("games-hscroll")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .overflow_x_scroll()
+                    .child(
+                        div()
+                            .min_w(px(TABLE_MIN_WIDTH))
+                            .w_full()
+                            .flex_1()
+                            .min_h(px(0.))
+                            .flex()
+                            .flex_col()
+                            .child(header)
+                            .child(
+                                div()
+                                    .id("games-scroll")
+                                    .flex_1()
+                                    .min_h(px(0.))
+                                    .overflow_y_scroll()
+                                    .children(rows),
+                            ),
+                    ),
+            )
     }
 
     fn compare_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {

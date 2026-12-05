@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use gpui::{
-    AppContext, Context, ElementId, Entity, Focusable, FontWeight, SharedString, Subscription, Window, div, prelude::*,
-    px,
+    AppContext, Context, ElementId, Entity, Focusable, FontWeight, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -100,8 +100,9 @@ impl SettingsPage {
                 tags: g.tags.read(cx).text().to_string(),
             })
             .collect();
-        self.state
-            .update(cx, |s, cx| s.update_settings(cx, |st| st.custom_groups = groups));
+        self.state.update(cx, |s, cx| {
+            s.update_settings(cx, |st| st.custom_groups = groups)
+        });
     }
 
     fn set_message(&mut self, ok: bool, message: impl Into<SharedString>) {
@@ -319,7 +320,9 @@ impl SettingsPage {
                         .child(entry.version.clone()),
                 )
                 .child(widgets::badge(entry.source.label(), theme::text_muted()))
-                .when(in_use, |this| this.child(widgets::badge("in use", theme::success())))
+                .when(in_use, |this| {
+                    this.child(widgets::badge("in use", theme::success()))
+                })
                 .child(
                     div()
                         .flex_1()
@@ -338,7 +341,10 @@ impl SettingsPage {
                         .tooltip("Remove")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             match inject::remove_dll(&version) {
-                                Ok(()) => this.set_message(true, format!("Removed DataCollection {version}.")),
+                                Ok(()) => this.set_message(
+                                    true,
+                                    format!("Removed DataCollection {version}."),
+                                ),
                                 Err(err) => this.set_message(false, err),
                             }
                             this.dlls_changed(cx);
@@ -399,33 +405,32 @@ impl SettingsPage {
                                 .child("for HOI4 version"),
                         )
                         .child(div().w(px(110.)).child(self.pending_version.clone()))
-                        .child(
-                            button("dll-confirm", "Add")
-                                .compact()
-                                .primary()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    let Some(path) = this.pending_dll.clone() else { return };
-                                    let version = this.pending_version.read(cx).text().to_string();
-                                    match inject::add_dll(&path, &version) {
-                                        Ok(_) => {
-                                            this.pending_dll = None;
-                                            this.set_message(true, format!("Added DataCollection {version}."));
-                                            this.dlls_changed(cx);
-                                        }
-                                        Err(err) => this.set_message(false, err),
+                        .child(button("dll-confirm", "Add").compact().primary().on_click(
+                            cx.listener(|this, _, _, cx| {
+                                let Some(path) = this.pending_dll.clone() else {
+                                    return;
+                                };
+                                let version = this.pending_version.read(cx).text().to_string();
+                                match inject::add_dll(&path, &version) {
+                                    Ok(_) => {
+                                        this.pending_dll = None;
+                                        this.set_message(
+                                            true,
+                                            format!("Added DataCollection {version}."),
+                                        );
+                                        this.dlls_changed(cx);
                                     }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            button("dll-cancel", "Cancel")
-                                .compact()
-                                .ghost()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.pending_dll = None;
-                                    cx.notify();
-                                })),
-                        ),
+                                    Err(err) => this.set_message(false, err),
+                                }
+                                cx.notify();
+                            }),
+                        ))
+                        .child(button("dll-cancel", "Cancel").compact().ghost().on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.pending_dll = None;
+                                cx.notify();
+                            }),
+                        )),
                 )
                 .into_any_element(),
         };
@@ -465,7 +470,11 @@ impl SettingsPage {
                 this.child(
                     div()
                         .text_size(px(12.))
-                        .text_color(if ok { theme::success() } else { theme::danger() })
+                        .text_color(if ok {
+                            theme::success()
+                        } else {
+                            theme::danger()
+                        })
                         .child(message),
                 )
             })
@@ -485,34 +494,38 @@ impl SettingsPage {
                     auto.update(cx, |st, cx| st.update_settings(cx, |s| s.auto_save = on))
                 },
             ))
-            .child(field_row("Check the live file every").child(widgets::stepper(
-                "live-interval-setting",
-                s.live_interval_secs,
-                1,
-                3600,
-                1,
-                " s",
-                false,
-                move |v, _, cx| {
-                    interval.update(cx, |st, cx| {
-                        st.update_settings(cx, |s| s.live_interval_secs = v)
-                    })
-                },
-            )))
-            .child(field_row("Save a running game every").child(widgets::stepper(
-                "live-save-every",
-                s.live_save_every_secs,
-                5,
-                3600,
-                5,
-                " s",
-                !s.auto_save,
-                move |v, _, cx| {
-                    every.update(cx, |st, cx| {
-                        st.update_settings(cx, |s| s.live_save_every_secs = v)
-                    })
-                },
-            )))
+            .child(
+                field_row("Check the live file every").child(widgets::stepper(
+                    "live-interval-setting",
+                    s.live_interval_secs,
+                    1,
+                    3600,
+                    1,
+                    " s",
+                    false,
+                    move |v, _, cx| {
+                        interval.update(cx, |st, cx| {
+                            st.update_settings(cx, |s| s.live_interval_secs = v)
+                        })
+                    },
+                )),
+            )
+            .child(
+                field_row("Save a running game every").child(widgets::stepper(
+                    "live-save-every",
+                    s.live_save_every_secs,
+                    5,
+                    3600,
+                    5,
+                    " s",
+                    !s.auto_save,
+                    move |v, _, cx| {
+                        every.update(cx, |st, cx| {
+                            st.update_settings(cx, |s| s.live_save_every_secs = v)
+                        })
+                    },
+                )),
+            )
     }
 
     fn graphs_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -528,7 +541,13 @@ impl SettingsPage {
         let (names, colors, smooth) = (self.state.clone(), self.state.clone(), self.state.clone());
         let smoothing_labels: Vec<SharedString> = SMOOTHING
             .iter()
-            .map(|&d| if d <= 1 { "Off".into() } else { format!("{d} days").into() })
+            .map(|&d| {
+                if d <= 1 {
+                    "Off".into()
+                } else {
+                    format!("{d} days").into()
+                }
+            })
             .collect();
         let smoothing_index = SMOOTHING
             .iter()
@@ -559,19 +578,23 @@ impl SettingsPage {
                 "Give each nation the same colour in every graph",
                 None,
                 move |on, _, cx| {
-                    colors.update(cx, |st, cx| st.update_settings(cx, |s| s.stable_colors = on))
-                },
-            ))
-            .child(field_row("Smoothing for new graphs").child(widgets::segmented(
-                "default-smoothing",
-                &smoothing_labels,
-                smoothing_index,
-                move |i, _, cx| {
-                    smooth.update(cx, |st, cx| {
-                        st.update_settings(cx, |s| s.smoothing_days = SMOOTHING[i])
+                    colors.update(cx, |st, cx| {
+                        st.update_settings(cx, |s| s.stable_colors = on)
                     })
                 },
-            )))
+            ))
+            .child(
+                field_row("Smoothing for new graphs").child(widgets::segmented(
+                    "default-smoothing",
+                    &smoothing_labels,
+                    smoothing_index,
+                    move |i, _, cx| {
+                        smooth.update(cx, |st, cx| {
+                            st.update_settings(cx, |s| s.smoothing_days = SMOOTHING[i])
+                        })
+                    },
+                )),
+            )
     }
 
     fn groups_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -618,24 +641,25 @@ impl SettingsPage {
                 },
             ))
             .when(custom, |this| {
-                this.child(div().flex().flex_col().gap_2().children(rows)).child(
-                    div().child(
-                        button("add-group", "Add group")
-                            .icon(Icon::Plus)
-                            .compact()
-                            .on_click(move |_, _, cx| {
-                                add.update(cx, |st, cx| {
-                                    st.update_settings(cx, |s| {
-                                        let n = s.custom_groups.len() + 1;
-                                        s.custom_groups.push(GroupSetting {
-                                            name: format!("Group {n}"),
-                                            tags: String::new(),
+                this.child(div().flex().flex_col().gap_2().children(rows))
+                    .child(
+                        div().child(
+                            button("add-group", "Add group")
+                                .icon(Icon::Plus)
+                                .compact()
+                                .on_click(move |_, _, cx| {
+                                    add.update(cx, |st, cx| {
+                                        st.update_settings(cx, |s| {
+                                            let n = s.custom_groups.len() + 1;
+                                            s.custom_groups.push(GroupSetting {
+                                                name: format!("Group {n}"),
+                                                tags: String::new(),
+                                            })
                                         })
                                     })
-                                })
-                            }),
-                    ),
-                )
+                                }),
+                        ),
+                    )
             })
     }
 
@@ -658,7 +682,9 @@ impl SettingsPage {
                 "Check for a new release when the app starts",
                 None,
                 move |on, _, cx| {
-                    toggle.update(cx, |st, cx| st.update_settings(cx, |s| s.check_updates = on))
+                    toggle.update(cx, |st, cx| {
+                        st.update_settings(cx, |s| s.check_updates = on)
+                    })
                 },
             ))
             .child(
@@ -739,29 +765,24 @@ impl Render for SettingsPage {
             .size_full()
             .overflow_y_scroll()
             .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .justify_center()
-                    .p_6()
-                    .child(
-                        div()
-                            .w_full()
-                            .max_w(px(820.))
-                            .flex()
-                            .flex_col()
-                            .gap_4()
-                            .child(widgets::page_title(
-                                "Settings",
-                                "Game integration, library, graphs and groups.",
-                            ))
-                            .child(self.game_section(cx))
-                            .child(self.dll_section(cx))
-                            .child(self.library_section(cx))
-                            .child(self.graphs_section(cx))
-                            .child(self.groups_section(cx))
-                            .child(self.updates_section(cx)),
-                    ),
+                div().w_full().flex().justify_center().p_6().child(
+                    div()
+                        .w_full()
+                        .max_w(px(820.))
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .child(widgets::page_title(
+                            "Settings",
+                            "Game integration, library, graphs and groups.",
+                        ))
+                        .child(self.game_section(cx))
+                        .child(self.dll_section(cx))
+                        .child(self.library_section(cx))
+                        .child(self.graphs_section(cx))
+                        .child(self.groups_section(cx))
+                        .child(self.updates_section(cx)),
+                ),
             )
     }
 }

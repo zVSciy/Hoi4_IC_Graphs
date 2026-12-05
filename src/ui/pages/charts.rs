@@ -104,7 +104,11 @@ impl ChartsPage {
                     .hover(|s| s.bg(theme::raised()))
                     .child(Icon::ChartLine.el(
                         px(14.),
-                        if active { theme::accent_text() } else { theme::text_faint() },
+                        if active {
+                            theme::accent_text()
+                        } else {
+                            theme::text_faint()
+                        },
                     ))
                     .child(
                         div()
@@ -112,7 +116,11 @@ impl ChartsPage {
                             .truncate()
                             .text_size(px(12.))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(if active { theme::text() } else { theme::text_muted() })
+                            .text_color(if active {
+                                theme::text()
+                            } else {
+                                theme::text_muted()
+                            })
                             .child(title),
                     )
                     .child(
@@ -142,11 +150,10 @@ impl Render for ChartsPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let state = self.state.clone();
         let content: gpui::AnyElement = match self.tabs.get(self.active) {
-            Some((serial, chart)) => widgets::rise_in(
-                ElementId::from(("chart-body", *serial)),
-                chart.clone(),
-            )
-            .into_any_element(),
+            Some((serial, chart)) => {
+                widgets::rise_in(ElementId::from(("chart-body", *serial)), chart.clone())
+                    .into_any_element()
+            }
             None => div()
                 .flex_1()
                 .flex()
@@ -195,6 +202,13 @@ impl Render for ChartsPage {
                     ))
                     .child(div().flex_1().min_w(px(0.)).child(self.tab_strip(cx))),
             )
-            .child(div().flex_1().min_h(px(0.)).flex().flex_col().child(content))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .child(content),
+            )
     }
 }
