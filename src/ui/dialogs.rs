@@ -1,26 +1,9 @@
-//! Native message boxes and file pickers.
+//! Native file pickers. They block, so call them from a background task
+//! (see `AppState::run_bg`), never on the UI thread.
 
 use std::path::PathBuf;
 
-use rfd::{FileDialog, MessageDialog, MessageLevel};
-
-pub fn error(message: &str) {
-    log::error!("{message}");
-    MessageDialog::new()
-        .set_level(MessageLevel::Error)
-        .set_title("Error")
-        .set_description(message)
-        .show();
-}
-
-pub fn info(message: &str) {
-    log::info!("{message}");
-    MessageDialog::new()
-        .set_level(MessageLevel::Info)
-        .set_title("Info")
-        .set_description(message)
-        .show();
-}
+use rfd::FileDialog;
 
 /// Opens in the HOI4 folder (where DataCollection writes `output.txt`) when found.
 pub fn open_data_file(title: &str) -> Option<PathBuf> {
@@ -38,7 +21,7 @@ pub fn open_data_file(title: &str) -> Option<PathBuf> {
 
 pub fn save_file(filter_name: &str, extension: &str, default_stem: &str) -> Option<PathBuf> {
     let path = FileDialog::new()
-        .set_title("Save Graph")
+        .set_title("Save")
         .add_filter(filter_name, &[extension])
         .set_file_name(format!("{default_stem}.{extension}"))
         .save_file()?;
@@ -48,4 +31,11 @@ pub fn save_file(filter_name: &str, extension: &str, default_stem: &str) -> Opti
     } else {
         path.with_extension(extension)
     })
+}
+
+pub fn pick_dll() -> Option<PathBuf> {
+    FileDialog::new()
+        .set_title("Select a DataCollection DLL")
+        .add_filter("DLL", &["dll"])
+        .pick_file()
 }

@@ -17,7 +17,8 @@ The analyzer is a Windows application (Windows 10 or 11, 64-bit).
 
 1. **Visual Studio Build Tools** (or Visual Studio) with the **Desktop development with C++**
    workload. It provides the MSVC compiler and linker; SQLite and zstd are compiled from bundled
-   C sources.
+   C sources. Keep the **Windows 11 SDK** that the workload selects: release builds compile the
+   UI's GPU shaders with its `fxc.exe`.
 2. **Rust**, installed with [rustup-init.exe](https://rustup.rs) (accept the default
    `x86_64-pc-windows-msvc` host). The exact Rust version is pinned in
    [`rust-toolchain.toml`](../rust-toolchain.toml); `rustup` downloads it automatically the first
@@ -124,6 +125,12 @@ new terminal.
 
 **`error: failed to run custom build command for libsqlite3-sys` or `zstd-sys`**
 No C compiler was found. Same fix as above.
+
+**`Failed to find fxc.exe` (release builds only)**
+The UI library compiles its DirectX shaders with `fxc.exe` from the Windows SDK. It looks for it
+on `PATH` and in `C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\`. Install the
+Windows 11 SDK (10.0.26100) with the Visual Studio Installer, or set `GPUI_FXC_PATH` to the full
+path of an `fxc.exe` from another SDK version.
 
 **Antivirus quarantines the executable**
 The executable contains the DataCollection DLLs and code to load them into `hoi4.exe`, which some

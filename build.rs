@@ -162,7 +162,11 @@ fn embed_windows_resources() {
     #[cfg(windows)]
     {
         let mut res = winresource::WindowsResource::new();
+        // gpui needs per-monitor DPI awareness and Common Controls 6; its own
+        // resource file is disabled (see Cargo.toml) so this is the only one.
+        println!("cargo:rerun-if-changed=assets/app.manifest");
         res.set_icon("assets/cover.thumb256.ico")
+            .set_manifest_file("assets/app.manifest")
             .set("ProductName", "HOI4 IC Analyzer")
             .set("FileDescription", "HOI4 IC Analyzer");
         if let Err(err) = res.compile() {

@@ -1,6 +1,7 @@
 //! Turning parsed datasets into plottable daily / cumulative series.
 
 pub mod factions;
+pub mod rankings;
 
 use crate::data::{Dataset, Day, Metric, Tag};
 

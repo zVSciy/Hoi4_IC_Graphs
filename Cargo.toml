@@ -8,7 +8,7 @@ authors = ["zVSciy"]
 license = "MIT"
 repository = "https://github.com/zVSciy/Hoi4_IC_Graphs"
 readme = "README.md"
-keywords = ["hoi4", "hearts-of-iron", "egui", "charts"]
+keywords = ["hoi4", "hearts-of-iron", "gpui", "charts"]
 categories = ["games", "visualization"]
 publish = false
 build = "build.rs"
@@ -29,23 +29,22 @@ embed-dlls = []
 admin-menu = ["embed-dlls"]
 
 [dependencies]
-eframe = { version = "0.37", default-features = false, features = [
-    "default_fonts",
-    "glow",
-    "persistence",
-] }
-egui_plot = "0.38"
+# Zed's GPU UI framework. The Windows manifest is embedded by build.rs
+# (together with the icon), so gpui's own resource file is left out.
+gpui = { version = "0.2.2", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 log = "0.4"
 memchr = "2.7"
 memmap2 = "0.9"
 open = "5"
+raw-window-handle = "0.6"
 rayon = "1.10"
 rfd = "0.18"
 rusqlite = { version = "0.43", features = ["bundled"] }
 rustc-hash = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+unicode-segmentation = "1"
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
 zstd = { version = "0.14", default-features = false }
@@ -53,13 +52,16 @@ zstd = { version = "0.14", default-features = false }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Storage_Xps",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [build-dependencies]

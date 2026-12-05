@@ -78,8 +78,10 @@ add `DataCollection/DataCollection_<version>.dll`; users can add a DLL themselve
 ### Documentation and screenshots
 
 Docs are Markdown in the repository root and in [`docs/`](docs/). Screenshots are in
-[`docs/screenshots/`](docs/screenshots/). Use the dark default theme, and make sure no personal
-paths or names are visible.
+[`docs/screenshots/`](docs/screenshots/) (copied to `site/public/screenshots/` for the website).
+Take them at the window's default size, and make sure no personal paths or names are visible: load
+the data file by a relative path and point `HOI4_ANALYZER_LIBRARY` / `HOI4_ANALYZER_SETTINGS` at
+scratch copies.
 
 ## License
 

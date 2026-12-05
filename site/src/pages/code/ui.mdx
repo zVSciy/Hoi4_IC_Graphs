@@ -1,71 +1,86 @@
 ---
 layout: ../../layouts/Docs.astro
 title: ui
-description: The egui front end, its windows and how work is kept off the UI thread.
+description: The GPUI front end, its pages, state model and animations.
 ---
 import Src from '../../components/Src.astro';
 import Note from '../../components/Note.astro';
 import GraphLink from '../../components/GraphLink.astro';
 
-# `ui`: the egui front end
+# `ui`: the GPUI front end
 
-The user interface is built with [egui](https://github.com/emilk/egui) through `eframe`. It is the largest module, and
-<Src file="src/ui/app.rs">app.rs</Src> (about 1,500 lines) is the most connected file in the code graph: the main window
-ties together every other module.
+The user interface is built with [GPUI](https://www.gpui.rs/), the GPU-accelerated UI framework from the Zed editor.
+Everything happens in a single window: a custom title bar, a sidebar of pages, a status bar and a log drawer that slides
+up from the bottom.
 
 <GraphLink files="src/ui/" />
 
 ## Starting up
 
-<Src file="src/ui/mod.rs" line={17}>ui::run</Src> creates the native window, applies the dark theme
-(<Src file="src/ui/style.rs" line={17}>style::apply</Src>, colours from `theme`) and hands control to
-<Src file="src/ui/app.rs" line={164}>App</Src>. Files passed on the command line or through "Open with…" are preloaded as
-Data File 1 and 2.
+<Src file="src/ui/mod.rs" line={27}>ui::run</Src> starts the GPUI application with the built-in icon set
+(<Src file="src/ui/icons.rs">icons.rs</Src>), binds the text-field shortcuts, creates the shared
+<Src file="src/ui/state.rs" line={212}>AppState</Src> and opens the window with the
+<Src file="src/ui/shell.rs" line={36}>Shell</Src> as its root view. Files passed on the command line or through
+"Open with…" are preloaded as Data File 1 and 2.
 
-## One OS window per tool
+## State and pages
 
-Every secondary window is a separate OS window, an egui **viewport**:
+`AppState` is one GPUI entity that holds everything the pages show: the two data files, the country selection, the
+game watcher and DLL version, live monitoring, the library, settings and the status line. Pages read it while rendering
+and call its methods to change it; GPUI re-renders whatever observes it. Things that cross pages, such as "a graph is
+ready" or "show this toast", are sent as an <Src file="src/ui/state.rs" line={79}>AppEvent</Src>.
 
-| Window | File | Shows |
+| Page | File | Shows |
 | --- | --- | --- |
-| Main window | <Src file="src/ui/app.rs">app.rs</Src> | Data files, country picker, analysis buttons, game status, tools. |
-| Graph | <Src file="src/ui/graph_window.rs">graph_window.rs</Src> | One generated graph. A deferred viewport, so hovering a chart redraws nothing else. |
-| Live dashboard | <Src file="src/ui/live_dashboard.rs">live_dashboard.rs</Src> | Graphs that follow the file while the game writes it. |
-| Rankings | <Src file="src/ui/rankings_window.rs">rankings_window.rs</Src> | Every country on one date, ordered by output, with world share. |
-| Game library | <Src file="src/ui/library_window.rs">library_window.rs</Src> | Browse, filter, annotate and compare stored games. |
-| Settings | <Src file="src/ui/settings_window.rs">settings_window.rs</Src> | All options, including the DataCollection DLL manager. |
+| Theatre | <Src file="src/ui/pages/theatre.rs">theatre.rs</Src> | The two data files, the nation picker grouped by faction, and the generate buttons. |
+| Charts | <Src file="src/ui/pages/charts.rs">charts.rs</Src> | Generated graphs, one tab each. |
+| Live | <Src file="src/ui/pages/live.rs">live.rs</Src> | A chart that follows the file while the game writes it, plus summary tiles. |
+| Library | <Src file="src/ui/pages/library.rs">library.rs</Src> | Browse, filter, annotate and compare stored games. |
+| Rankings | <Src file="src/ui/pages/rankings.rs">rankings.rs</Src> | Every country on one day, ordered by output, with a day slider. |
+| Settings | <Src file="src/ui/pages/settings.rs">settings.rs</Src> | All options, including the DataCollection DLL manager and nation groups. |
 
-Child windows never change app state directly. They return actions such as
-<Src file="src/ui/library_window.rs" line={12}>LibraryAction</Src> or
-<Src file="src/ui/settings_window.rs" line={27}>SettingsAction</Src>, and `App` applies them.
+A few `AppState` methods carry most of the behaviour:
 
-## The main window
-
-A few `App` methods carry most of the behaviour:
-
-- <Src file="src/ui/app.rs" line={499}>pump_game_events</Src> drains `GameWatcher` events;
-  <Src file="src/ui/app.rs" line={524}>on_game_started</Src> picks the DLL version, schedules injection after the configured
-  delay and starts the live dashboard.
-- <Src file="src/ui/app.rs" line={698}>generate</Src> builds a graph for the selected countries or groups from one or both
-  data files and opens a graph window.
-- <Src file="src/ui/app.rs" line={933}>compare_library</Src> does the same for any number of saved games, optionally
+- <Src file="src/ui/state.rs" line={429}>tick</Src> runs every 200 ms and drains the game watcher, the live monitor and
+  the log; <Src file="src/ui/state.rs" line={627}>on_game_started</Src> picks the DLL version, schedules injection after
+  the configured delay and starts live monitoring.
+- <Src file="src/ui/state.rs" line={948}>generate</Src> builds a graph for the selected countries or groups from one or
+  both data files and opens it on the Charts page.
+- <Src file="src/ui/state.rs" line={1277}>compare_library</Src> does the same for any number of saved games, optionally
   aligned by days since start.
 
 <Note title="Keeping the UI responsive">
-Parsing and saving never run on the UI thread. <Src file="src/ui/app.rs" line={334}>App::spawn</Src> runs work on a
-background thread and <Src file="src/ui/app.rs" line={346}>poll_tasks</Src> picks up the results on a later frame. The
-live monitor and game watcher wake the UI with a repaint request when they have news.
+Parsing, saving and file dialogs never run on the UI thread. <Src file="src/ui/state.rs" line={410}>run_bg</Src> runs
+the work on GPUI's background executor and applies the result to `AppState` when it finishes.
 </Note>
 
 ## Charts
 
-- <Src file="src/ui/chart_panel.rs" line={17}>ChartPanel</Src> is shared by graph windows and the live dashboard: tabs for
-  Military / Naval / Civilian, smoothing, the Values / Share % toggle and the export buttons.
-- <Src file="src/ui/chart.rs" line={22}>PreparedChart</Src> precomputes what to draw (smoothing, shares, hidden series)
-  so redraws are cheap, and <Src file="src/ui/chart.rs" line={75}>chart::show</Src> draws the daily chart on top and the
-  cumulative chart below with `egui_plot`, plus a clickable legend.
+<Src file="src/ui/chart.rs" line={169}>ChartView</Src> is shared by the Charts and Live pages: Military / Naval /
+Civilian, smoothing, the Values / Share % toggle, a clickable legend and the export buttons (HTML, CSV, PNG, open in
+browser). The daily and cumulative plots are painted directly on a GPUI canvas
+(<Src file="src/ui/chart.rs" line={950}>PlotPaint</Src>). Long series are reduced to a min/max per pixel column
+(<Src file="src/ui/chart.rs" line={1139}>decimate</Src>) so a 3,000-day game still redraws instantly. Scrolling zooms,
+dragging pans and a double-click resets the view; <Src file="src/ui/axis.rs">axis.rs</Src> picks calendar-aware date
+ticks. PNG export captures the chart from the window itself (<Src file="src/ui/capture.rs" line={12}>capture</Src>).
+
+## Animation
+
+Motion is short and purposeful (<Src file="src/ui/anim.rs">anim.rs</Src>):
+
+- Entrance effects use GPUI's `with_animation`, keyed so they replay when what they show changes: pages rise in,
+  toasts and status messages slide in, library rows and ranking bars cascade.
+- A <Src file="src/ui/anim.rs" line={34}>Tween</Src> glides a value to a new target: the sidebar marker, a chart's
+  y-axis range after a zoom, and the line "draw-in" when a graph opens.
+- The live indicator pulses while monitoring runs, and switches and checkboxes animate their knob and tick.
+
+## Building blocks
+
+<Src file="src/ui/widgets.rs">widgets.rs</Src> holds the shared controls (buttons, switches, segmented controls,
+steppers, dropdowns, tooltips, cards), <Src file="src/ui/text_input.rs" line={67}>TextInput</Src> the single-line text
+field, and <Src file="src/ui/theme.rs">theme.rs</Src> the colours and fonts.
 
 ## Rankings
 
-<Src file="src/ui/rankings_window.rs" line={236}>rank</Src> lists every country with a positive value on a given day,
-largest first, either on that day, as a running total, or as an average over the last N days.
+<Src file="src/analysis/rankings.rs" line={16}>analysis::rankings::rank</Src> lists every country with a positive value
+on a given day, largest first, either on that day, as a running total, or as an average over the last N days.

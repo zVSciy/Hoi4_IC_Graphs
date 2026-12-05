@@ -15,7 +15,7 @@ A map of the code for contributors. Each module also starts with a doc comment
           │ inject::inject (Windows)    │        │                         │            │
           └──────────────────────────── │        └──────────► analysis ◄───┘            │
                                         │                        │                      │
-                                        │            ui (egui)   ▼   export (HTML/CSV)  │
+                                        │            ui (gpui)   ▼   export (HTML/CSV)  │
                                         └───────────────────────────────────────────────┘
 ```
 
@@ -31,19 +31,19 @@ A map of the code for contributors. Each module also starts with a doc comment
    that is still being written and only reads the new bytes.
 4. **Analyse.** `analysis` turns one or more datasets into daily and cumulative series per
    country or group (`analysis::factions`: Axis/Allies or user-defined groups, names, colours).
-5. **Show.** `ui` is the egui front end; each graph, rankings, library and settings window is its
-   own OS window (egui viewport). `export` writes the same series as interactive HTML (Plotly)
-   or CSV.
+5. **Show.** `ui` is the GPUI front end: one window with a sidebar of pages (Theatre, Charts,
+   Live, Library, Rankings, Settings) over a shared `AppState` model. `export` writes the same
+   series as interactive HTML (Plotly), CSV or PNG.
 
 ## Modules
 
 | Module | Responsibility |
 | --- | --- |
 | `main.rs` | Entry point: logger, crash dialog, command-line files, starts the UI. |
-| `analysis` | Datasets → plottable series; `factions` for groups, labels and stable colours. |
+| `analysis` | Datasets → plottable series; `factions` for groups, labels and stable colours; `rankings` for one-day league tables. |
 | `countries` | Built-in English country names, one per tag (generated table, sorted by tag). |
 | `data` | Output-file format: `parser`, `accumulator`, `dataset`, `date` (days as integers), `tag` (country tags packed in a `u64`). |
-| `export` | CSV and standalone HTML export. |
+| `export` | CSV, standalone HTML and PNG export. |
 | `game` | The HOI4 installation: Steam library lookup, game version, country names (built-in table plus the game's localisation), `GameWatcher` for game start/exit. |
 | `inject` | DLL catalogue (user-added, next to the executable, embedded) and injection. `win` holds the Win32 code; `embedded` the DLLs compiled in by `build.rs`. |
 | `library` | SQLite game library and its binary `codec`. |
@@ -52,7 +52,7 @@ A map of the code for contributors. Each module also starts with a doc comment
 | `paths` | The app's data folder (`%LOCALAPPDATA%\HOI4_Analyzer`). |
 | `settings` | User settings, stored as JSON. |
 | `theme` | Colours shared by the native UI and the HTML export. |
-| `ui` | Windows: `app` (main window), `graph_window`, `chart_panel`/`chart`, `live_dashboard`, `rankings_window`, `library_window`, `settings_window`, `dialogs`, `style`. |
+| `ui` | GPUI front end: `state` (the `AppState` model and its background work), `shell` (title bar, sidebar, status bar, log drawer, toasts), `pages/*` (one view per page), `chart` (canvas-painted charts), `widgets`, `text_input`, `theme`, `icons`, `anim` (tweens and easing), `axis` (tick layout), `capture` (PNG export), `dialogs`. |
 | `update` | Release check against the GitHub API (release builds only, notice only). |
 
 ## Build script
