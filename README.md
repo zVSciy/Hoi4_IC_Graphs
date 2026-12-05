@@ -19,12 +19,12 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshots/graph-countries.png" alt="Military IC of the major powers from 1936 to 1945" width="100%">
+  <img src="docs/screenshots/graph-countries.png" alt="Military IC of the major powers from 1936 to 1944, 30-day average" width="100%">
 </p>
 
 ## Features
 
-- **Fully automatic.** Start the app, start HOI4, play. Detection, data collection and the live dashboard start by themselves.
+- **Fully automatic.** Start the app, start HOI4, play. Detection, data collection and live monitoring start by themselves.
 - **Graphs per country or faction.** Daily output and running totals for military, naval and civilian IC, with smoothing and share-of-total views.
 - **Compare campaigns.** Put two files or any number of saved games side by side, optionally aligned by days since start.
 - **Rankings.** Every country on any date, ordered by output, with its share of the world total.
@@ -63,9 +63,9 @@ Get-FileHash .\HOI4_Analyzer-<version>-windows-x64.zip -Algorithm SHA256
 
 1. **Unzip and start** `HOI4_Analyzer.exe`, and leave it open.
 2. **Start Hearts of Iron IV and play.** The analyzer detects the game, starts data collection
-   after it has loaded, opens the live dashboard and saves the game in the library.
-3. **Look at the results.** Tick countries in the main window and click **Individual IC** or
-   **Factions IC**, or open **Rankings** and the **Game Library**.
+   after it has loaded, follows it on the **Live** page and saves the game in the library.
+3. **Look at the results.** Tick countries on the **Theatre** page and click **Nations** or
+   **Factions**, or open **Rankings** and the **Library** from the sidebar.
 
 > [!IMPORTANT]
 > **New HOI4 version?** Add the matching DataCollection DLL in
@@ -75,46 +75,57 @@ Everything else is explained in the **[user guide](docs/USER_GUIDE.md)**.
 
 ## Screenshots
 
-### Main window
+Everything happens in one window: the sidebar switches between the pages, and the
+**HOI4 integration** card at its foot shows whether the game is running.
 
-Load one or two data files, tick the countries to chart, and open graphs, rankings, the live
-dashboard or the game library.
+### Theatre
+
+Load one or two data files, tick the nations to chart, and generate graphs per nation or per
+faction, or compare two files.
 
 <p align="center">
-  <img src="docs/screenshots/main-window.png" alt="Main window with the country selection" width="100%">
+  <img src="docs/screenshots/theatre.png" alt="Theatre page with a loaded data file and the nation picker grouped into Axis, Allies and Other" width="100%">
 </p>
 
-### Faction graphs
+### Charts
 
-Each faction's share of world military IC over a whole campaign. Every graph also has a running
-total and tabs for naval and civilian IC.
+Every graph opens as a tab: daily output on top, the running total below. Hover a plot to read
+every line's value on that day; scroll to zoom and drag to pan.
 
 <p align="center">
-  <img src="docs/screenshots/graph-factions-share.png" alt="Axis, Allies and others as a share of world military IC" width="100%">
+  <img src="docs/screenshots/graph-hover.png" alt="Military IC of the major powers with the hover readout for 9 July 1941" width="100%">
+</p>
+
+Factions add their members up. **Share %** shows each faction's part of the total, here the Axis
+against the Allies over the whole war.
+
+<p align="center">
+  <img src="docs/screenshots/graph-factions-share.png" alt="Axis, Allies and others as a share of world military IC, 30-day average" width="100%">
 </p>
 
 ### Rankings
 
-Every country on any date, ordered by output, with its share of the world total.
+Every nation on any date, ordered by output, with its share of the world total.
 
 <p align="center">
-  <img src="docs/screenshots/rankings.png" alt="Rankings of all countries by military IC on one day" width="75%">
+  <img src="docs/screenshots/rankings.png" alt="Rankings of all nations by military IC on the last day of the campaign" width="100%">
 </p>
 
-### Game library
+### Library
 
-Every game is saved automatically and can be reopened, compared, exported or shared.
+Every game is saved automatically and can be renamed, annotated, reopened, compared, exported or
+shared.
 
 <p align="center">
-  <img src="docs/screenshots/game-library.png" alt="Game library with a saved campaign" width="100%">
+  <img src="docs/screenshots/game-library.png" alt="Library with a saved 1936 multiplayer campaign" width="100%">
 </p>
 
 ### Settings
 
-Automatic data collection, DataCollection DLLs, the game library, graphs and country groups.
+Automatic data collection, DataCollection DLLs, the library, graphs and nation groups.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings window" width="70%">
+  <img src="docs/screenshots/settings.png" alt="Settings page with the HOI4 and DataCollection DLL sections" width="100%">
 </p>
 
 ## Building from source

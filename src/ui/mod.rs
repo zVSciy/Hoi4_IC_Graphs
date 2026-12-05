@@ -1,38 +1,61 @@
-//! egui front end.
+//! GPUI front end.
+//!
+//! One window: a sidebar switches between pages (Theatre, Charts, Live,
+//! Library, Rankings, Settings) that all read one [`state::AppState`].
 
-mod app;
+mod anim;
+mod axis;
+mod capture;
 mod chart;
-mod chart_panel;
 mod dialogs;
-mod graph_window;
-mod library_window;
-mod live_dashboard;
-mod rankings_window;
-mod settings_window;
-mod style;
+mod icons;
+mod pages;
+mod shell;
+mod state;
+mod text_input;
+mod theme;
+mod widgets;
 
-use eframe::egui;
+use std::path::PathBuf;
 
-/// Starts the GUI. `initial_files` are preloaded as Data File 1 / 2.
-pub fn run(initial_files: Vec<std::path::PathBuf>) -> eframe::Result {
-    let icon = style::load_icon();
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_title("HOI4 IC Graphs")
-        .with_inner_size([950.0, 850.0])
-        .with_min_inner_size([720.0, 560.0]);
-    if let Some(icon) = &icon {
-        viewport = viewport.with_icon(icon.clone());
-    }
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
-    };
-    eframe::run_native(
-        "HOI4 IC Analyzer",
-        options,
-        Box::new(|cc| {
-            style::apply(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(&cc.egui_ctx, icon, initial_files)))
-        }),
-    )
+use gpui::{
+    App, AppContext, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size,
+};
+
+/// Starts the GUI and blocks until it closes. `initial_files` are preloaded
+/// as Data File 1 / 2.
+pub fn run(initial_files: Vec<PathBuf>) -> Result<(), String> {
+    Application::new()
+        .with_assets(icons::Assets)
+        .run(move |cx: &mut App| {
+            text_input::bind_keys(cx);
+            let state = cx.new(|cx| state::AppState::new(initial_files, cx));
+            let bounds = Bounds::centered(None, size(px(1320.), px(880.)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("HOI4 IC Graphs".into()),
+                    appears_transparent: true,
+                    traffic_light_position: None,
+                }),
+                window_min_size: Some(size(px(1060.), px(680.))),
+                app_id: Some("hoi4-ic-graphs".into()),
+                ..Default::default()
+            };
+            if let Err(err) =
+                cx.open_window(options, |window, cx| cx.new(|cx| shell::Shell::new(state, window, cx)))
+            {
+                log::error!("Could not open the main window: {err}");
+                cx.quit();
+                return;
+            }
+            cx.on_window_closed(|cx| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
+            cx.activate(true);
+        });
+    Ok(())
 }

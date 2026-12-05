@@ -31,7 +31,7 @@ export const TOUR: TourPage[] = [
   { slug: 'live', title: 'live', blurb: 'Following a file the game is still writing' },
   { slug: 'library', title: 'library', blurb: 'SQLite game library and its binary codec' },
   { slug: 'analysis', title: 'analysis', blurb: 'Datasets to daily and cumulative series, groups' },
-  { slug: 'ui', title: 'ui', blurb: 'The egui front end and its windows' },
+  { slug: 'ui', title: 'ui', blurb: 'The GPUI front end, its pages and animations' },
   { slug: 'export', title: 'export', blurb: 'HTML (Plotly), CSV and PNG export' },
   { slug: 'game-and-countries', title: 'game & countries', blurb: 'The HOI4 install, versions and country names' },
   { slug: 'support', title: 'support modules', blurb: 'main, settings, paths, theme, logging, update' },

@@ -9,7 +9,7 @@ import Note from '../components/Note.astro';
 # Architecture
 
 HOI4 IC Analyzer is a single Rust crate: a library (<Src file="src/lib.rs">src/lib.rs</Src>) holding all the logic and a small
-binary (<Src file="src/main.rs">src/main.rs</Src>) that starts the egui user interface. It targets Windows only, and all direct Win32 calls
+binary (<Src file="src/main.rs">src/main.rs</Src>) that starts the GPUI user interface. It targets Windows only, and all direct Win32 calls
 sit behind `#[cfg(windows)]`.
 
 ## The big picture
@@ -25,7 +25,7 @@ Data flows one way, from the game to the screen:
   <div class="arrow">→</div>
   <div class="stage"><b>4. Analyse</b><code>analysis</code> turns datasets into daily and cumulative series</div>
   <div class="arrow">→</div>
-  <div class="stage"><b>5. Show</b><code>ui</code> (egui windows) and <code>export</code> (HTML, CSV, PNG)</div>
+  <div class="stage"><b>5. Show</b><code>ui</code> (GPUI pages) and <code>export</code> (HTML, CSV, PNG)</div>
 </div>
 
 ```text
@@ -38,7 +38,7 @@ Data flows one way, from the game to the screen:
           │ inject::inject (Windows)    │        │                         │            │
           └──────────────────────────── │        └──────────► analysis ◄───┘            │
                                         │                        │                      │
-                                        │            ui (egui)   ▼   export (HTML/CSV)  │
+                                        │            ui (gpui)   ▼   export (HTML/CSV)  │
                                         └───────────────────────────────────────────────┘
 ```
 
@@ -52,15 +52,15 @@ Data flows one way, from the game to the screen:
    written and only reads the new bytes.
 4. **Analyse.** [`analysis`](../code/analysis/) turns one or more datasets into daily and cumulative series per country or
    per group (`analysis::factions`: Axis / Allies or user-defined groups, names and stable colours).
-5. **Show.** [`ui`](../code/ui/) is the egui front end; every graph, rankings, library and settings window is its own OS
-   window (an egui viewport). [`export`](../code/export/) writes the same series as interactive HTML (Plotly), CSV or PNG.
+5. **Show.** [`ui`](../code/ui/) is the GPUI front end: one window with a sidebar of pages (Theatre, Charts, Live,
+   Library, Rankings, Settings) over a shared `AppState` model. [`export`](../code/export/) writes the same series as interactive HTML (Plotly), CSV or PNG.
 
 ## Modules
 
 | Module | Responsibility |
 | --- | --- |
 | `main.rs` | Entry point: logger, crash dialog, command-line files, starts the UI. |
-| [`analysis`](../code/analysis/) | Datasets → plottable series; `factions` for groups, labels and stable colours. |
+| [`analysis`](../code/analysis/) | Datasets → plottable series; `factions` for groups, labels and stable colours; `rankings` for one-day league tables. |
 | [`countries`](../code/game-and-countries/) | Built-in English country names, one per tag (a generated table, sorted by tag). |
 | [`data`](../code/data/) | The output-file format: `parser`, `accumulator`, `dataset`, `date` (days as integers), `tag` (tags packed in a `u64`). |
 | [`export`](../code/export/) | CSV, standalone HTML and PNG export. |
@@ -72,19 +72,19 @@ Data flows one way, from the game to the screen:
 | [`paths`](../code/support/) | The app's data folder (`%LOCALAPPDATA%\HOI4_Analyzer`). |
 | [`settings`](../code/support/) | User settings, stored as JSON. |
 | [`theme`](../code/support/) | Colours shared by the native UI and the HTML export. |
-| [`ui`](../code/ui/) | The windows: `app`, `graph_window`, `chart_panel` / `chart`, `live_dashboard`, `rankings_window`, `library_window`, `settings_window`, `dialogs`, `style`. |
+| [`ui`](../code/ui/) | The GPUI front end: `state`, `shell`, `pages/*`, `chart`, `widgets`, `text_input`, `theme`, `icons`, `anim`, `axis`, `capture`, `dialogs`. |
 | [`update`](../code/support/) | Release check against the GitHub API (release builds only, notice only). |
 
 ## How a game day reaches the screen
 
 Here is the fully automatic path, from launching HOI4 to a live chart:
 
-1. `game::GameWatcher` checks every 2 seconds whether `hoi4.exe` is running and reports `Started` / `Exited` events to the main window.
-2. On `Started`, the main window (`ui::app`) reads the game's version, picks the matching DataCollection DLL with
+1. `game::GameWatcher` checks every 2 seconds whether `hoi4.exe` is running and reports `Started` / `Exited` events to the UI.
+2. On `Started`, `ui::state::AppState` reads the game's version, picks the matching DataCollection DLL with
    `inject::match_game_version` and, after the configured delay, calls `inject::inject`.
 3. The DLL starts appending lines to `output.txt`. `live::LiveMonitor` polls the file, feeds only the new bytes into an
    `Accumulator` and sends a fresh `Dataset` to the UI.
-4. The live dashboard rebuilds its series with `analysis::build` and redraws the chart.
+4. The **Live** page rebuilds its series with `analysis::build` and redraws the chart.
 5. While data keeps arriving, the monitor stores the file in the game library at a fixed interval, and once more when monitoring stops.
 
 <Note title="Design rule">

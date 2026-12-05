@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { url, REPO, RELEASES, TOUR, GRAPH_META } from '../site';
 
 const features = [
-  ['Fully automatic', 'Start the app, start HOI4, play. Detection, data collection and the live dashboard start by themselves.'],
+  ['Fully automatic', 'Start the app, start HOI4, play. Detection, data collection and live monitoring start by themselves.'],
   ['Graphs per country or faction', 'Daily output and running totals for military, naval and civilian IC, with smoothing and share-of-total views.'],
   ['Compare campaigns', 'Two files or any number of saved games side by side, optionally aligned by days since start.'],
   ['Rankings', 'Every country on any date, ordered by output, with its share of the world total.'],
@@ -11,10 +11,12 @@ const features = [
   ['Fast', 'Written in Rust: the log of a full 1936–1945 campaign (43 MB) is parsed in about 20 ms.'],
 ];
 const shots = [
-  ['main-window.png', 'Main window: data files, country picker, analysis and tools'],
-  ['graph-factions-share.png', 'Combined groups as a share of world military IC'],
+  ['theatre.png', 'Theatre: data files, the nation picker and the graph buttons'],
+  ['graph-hover.png', 'Charts: hover a plot to read every value on that day'],
+  ['graph-factions-share.png', 'Factions as a share of world military IC'],
   ['rankings.png', 'Rankings on any date, with share bars'],
-  ['game-library.png', 'Game library: every campaign saved and comparable'],
+  ['game-library.png', 'Library: every campaign saved and comparable'],
+  ['settings.png', 'Settings: data collection, DLLs, graphs and groups'],
 ];
 ---
 <Base title="HOI4 IC Analyzer" active="home">
@@ -30,7 +32,7 @@ const shots = [
   </section>
 
   <div class="hero-shot">
-    <img src={url('/screenshots/graph-countries.png')} alt="Military IC of the major powers from 1936 to 1945" />
+    <img src={url('/screenshots/graph-countries.png')} alt="Military IC of the major powers from 1936 to 1944" />
   </div>
 
   <section class="section">

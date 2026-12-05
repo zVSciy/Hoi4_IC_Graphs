@@ -3,7 +3,6 @@
 
 # Local tooling (not part of the project)
 /graphify-out/
-CLAUDE.md
 .claude/
 
 # Editors / OS

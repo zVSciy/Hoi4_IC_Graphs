@@ -38,7 +38,7 @@ writeFileSync(join(site, 'src', 'data', 'graph-meta.json'), JSON.stringify(meta,
 // Screenshots used on the site come from the repo's docs.
 const shots = join(site, '..', 'docs', 'screenshots');
 mkdirSync(join(site, 'public', 'screenshots'), { recursive: true });
-for (const f of ['main-window.png', 'graph-countries.png', 'graph-factions-share.png', 'rankings.png', 'game-library.png', 'settings.png']) {
+for (const f of ['theatre.png', 'graph-countries.png', 'graph-hover.png', 'graph-factions-share.png', 'rankings.png', 'game-library.png', 'settings.png']) {
   copyFileSync(join(shots, f), join(site, 'public', 'screenshots', f));
 }
 
