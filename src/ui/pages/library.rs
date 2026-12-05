@@ -192,7 +192,7 @@ impl LibraryPage {
                 button("lib-import", "Import")
                     .icon(Icon::Upload)
                     .compact()
-                    .tooltip("Add games exported from another library")
+                    .tooltip("Add old output files or games exported from another library")
                     .on_click(move |_, _, cx| import.update(cx, |s, cx| s.import_games(cx))),
             )
             .child(

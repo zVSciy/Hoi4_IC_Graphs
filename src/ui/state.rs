@@ -1236,31 +1236,60 @@ impl AppState {
         );
     }
 
+    /// Adds games to the library: exports from another library
+    /// (`.hoi4game`) and DataCollection output files from earlier games.
     pub fn import_games(&mut self, cx: &mut Context<Self>) {
+        self.run_bg(cx, dialogs::pick_imports, |this, paths, cx| {
+            if let Some(paths) = paths.filter(|p| !p.is_empty()) {
+                this.import_paths(paths, cx);
+            }
+        });
+    }
+
+    fn import_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let Some(library) = &self.library else {
+            return self.fail("The game library is not available.", cx);
+        };
+        let db = library.path().to_path_buf();
+        let version = self.current_version().unwrap_or_default();
+        self.set_status(format!("Importing {} file(s)…", paths.len()));
+        cx.notify();
         self.run_bg(
             cx,
-            || {
-                rfd::FileDialog::new()
-                    .set_title("Import games")
-                    .add_filter("HOI4 game", &[library::EXPORT_EXTENSION])
-                    .pick_files()
-            },
-            |this, paths, cx| {
-                let (Some(paths), Some(library)) = (paths, &mut this.library) else {
-                    return;
-                };
+            move || {
+                let mut library = Library::open(&db).map_err(|e| e.to_string())?;
                 let (mut added, mut known, mut failed) = (0, 0, Vec::new());
                 for path in &paths {
-                    match library.import_game(path) {
+                    let is_export = path
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case(library::EXPORT_EXTENSION));
+                    let outcome = if is_export {
+                        library.import_game(path)
+                    } else {
+                        library
+                            .save_file(path, &version)
+                            .map(|(outcome, _)| outcome)
+                    };
+                    match outcome {
                         Ok(SaveOutcome::Unchanged(_)) => known += 1,
                         Ok(_) => added += 1,
-                        Err(err) => failed.push(format!("{}: {err}", path.display())),
+                        Err(err) => failed.push(format!("{}: {err}", file_name(path))),
                     }
                 }
+                Ok::<_, String>((added, known, failed))
+            },
+            |this, result, cx| {
+                let (added, known, failed) = match result {
+                    Ok(counts) => counts,
+                    Err(err) => return this.fail(format!("Could not import: {err}"), cx),
+                };
                 this.refresh_library();
-                let message = format!("Imported {added} game(s); {known} already in the library.");
-                this.set_status(message.clone());
-                this.toast(ToastKind::Success, message, cx);
+                if added + known > 0 {
+                    let message =
+                        format!("Imported {added} game(s); {known} already in the library.");
+                    this.set_status(message.clone());
+                    this.toast(ToastKind::Success, message, cx);
+                }
                 if !failed.is_empty() {
                     this.fail(
                         format!("Some files could not be imported: {}", failed.join("; ")),

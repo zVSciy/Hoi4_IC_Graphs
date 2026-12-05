@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format is based on
   Rankings and Settings. It has a custom title bar, a slide-up log drawer, toast notifications,
   file drag-and-drop and short animations (page transitions, line draw-in, smooth zoom). Charts
   stay responsive on long games.
+- **Import** in the Library also adds old DataCollection output files (`.txt`), not only
+  exported `.hoi4game` files.
 - Releases are now published in this repository. The in-app update check and the **Releases**
   link follow. The old `Hoi4GraphToolReleases` repository receives no new releases.
 - Release package renamed to `HOI4_Analyzer-<version>-windows-x64.zip`, with checksums in

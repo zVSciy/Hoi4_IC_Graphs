@@ -166,7 +166,7 @@ Open it with **Library** in the sidebar.
 - **Search and version filter** narrow the list, for example to games played on 1.19.4.
 - **Actions** on a game: load it as Data File 1 or 2 (**F1**, **F2**), export it as a `.hoi4game`
   file to share with friends, or delete it (you confirm in the row). **Import** adds games others
-  exported.
+  exported, and old `output.txt` files from earlier games.
 - Games are stored already parsed and compressed, so opening an old game is instant and the
   original `output.txt` is no longer needed.
 

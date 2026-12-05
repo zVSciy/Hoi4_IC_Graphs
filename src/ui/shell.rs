@@ -46,6 +46,8 @@ pub struct Shell {
     settings: Entity<SettingsPage>,
     version: Entity<Dropdown>,
     show_log: bool,
+    /// Height of the log drawer; glides open and closed.
+    log_height: Tween,
     log_scroll: UniformListScrollHandle,
     log_seen: u64,
     toasts: Vec<Toast>,
@@ -99,6 +101,7 @@ impl Shell {
             settings,
             version,
             show_log: false,
+            log_height: Tween::new(0.0),
             log_scroll: UniformListScrollHandle::new(),
             log_seen: 0,
             toasts: Vec::new(),
@@ -506,12 +509,14 @@ impl Shell {
                     .selected(self.show_log)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.show_log = !this.show_log;
+                        let target = if this.show_log { LOG_HEIGHT } else { 0.0 };
+                        this.log_height.set(target, anim::MEDIUM);
                         cx.notify();
                     })),
             )
     }
 
-    fn log_drawer(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn log_drawer(&mut self, height: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let count = logging::lines().map_or(0, |l| l.len());
         let log_gen = self.state.read(cx).log_gen;
         if log_gen != self.log_seen && count > 0 {
@@ -523,6 +528,7 @@ impl Shell {
             .flex()
             .flex_col()
             .flex_none()
+            .h(px(height))
             .bg(theme::ink())
             .border_t_1()
             .border_color(theme::line())
@@ -569,11 +575,6 @@ impl Shell {
                 })
                 .track_scroll(self.log_scroll.clone())
                 .flex_1(),
-            )
-            .with_animation(
-                "log-open",
-                Animation::new(anim::MEDIUM).with_easing(anim::ease_out_cubic),
-                |this, t| this.h(px(LOG_HEIGHT * t)),
             )
     }
 
@@ -655,6 +656,7 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let state = self.state.clone();
+        let log_height = self.log_height.tick(window);
         div()
             .id("shell")
             .size_full()
@@ -690,7 +692,9 @@ impl Render for Shell {
                                     self.page(),
                                 )),
                             )
-                            .when(self.show_log, |this| this.child(self.log_drawer(cx))),
+                            .when(log_height >= 0.5, |this| {
+                                this.child(self.log_drawer(log_height, cx))
+                            }),
                     ),
             )
             .child(self.status_bar(cx))
