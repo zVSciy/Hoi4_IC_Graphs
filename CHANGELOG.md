@@ -16,6 +16,15 @@ All notable changes to this project are documented here. The format is based on
   contributing guide, security policy) and CI for every push and pull request.
 - Project website (`site/`, published to GitHub Pages): a tour of the source code and an
   interactive 2D / 3D graph of the code base, in GitHub's dark colours.
+- **Latest** button on Data File 1 loads the newest DataCollection output file from the HOI4
+  folder. The **Browse** dialog preselects it.
+
+### Fixed
+
+- The game's output file is found again. DataCollection writes a new
+  `output_<date>_<time>.txt` every session, but the app only looked for `output.txt`. Automatic
+  mode and live monitoring now follow the newest output file, switch to a new one when the next
+  session starts, and load it as Data File 1.
 
 ### Changed
 

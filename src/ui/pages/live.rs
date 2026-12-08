@@ -73,9 +73,16 @@ impl LivePage {
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let state = self.state.read(cx);
         let monitoring = state.live.is_monitoring();
-        let file = state
-            .live_file()
-            .map_or_else(|| "No file: load Data File 1".to_owned(), |p| file_name(&p));
+        let file = state.live_file().map_or_else(
+            || {
+                if monitoring {
+                    "Waiting for the game's output file…".to_owned()
+                } else {
+                    "No file: load Data File 1".to_owned()
+                }
+            },
+            |p| file_name(&p),
+        );
         let (start, stop, refresh, interval) = (
             self.state.clone(),
             self.state.clone(),

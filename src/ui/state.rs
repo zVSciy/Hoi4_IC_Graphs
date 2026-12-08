@@ -26,7 +26,7 @@ use crate::{
     game::{self, CountryNames, GameEvent, GameWatcher, RunningGame},
     inject::{self, DllKind},
     library::{self, GameMeta, Library, SaveOutcome},
-    live::{LibrarySink, LiveEvent, LiveMonitor},
+    live::{LibrarySink, LiveEvent, LiveMonitor, LiveTarget},
     logging,
     settings::Settings,
     update::{self, Update},
@@ -201,6 +201,8 @@ pub struct Live {
     pub data_gen: u64,
     pub status: SharedString,
     pub updated_at: Option<String>,
+    /// The file the monitor is reading.
+    pub following: Option<PathBuf>,
 }
 
 impl Live {
@@ -304,6 +306,7 @@ impl AppState {
                 data_gen: 0,
                 status: "Ready".into(),
                 updated_at: None,
+                following: None,
             },
             saved_settings: settings.clone(),
             settings,
@@ -391,18 +394,34 @@ impl AppState {
         })
     }
 
-    /// Where DataCollection writes: the configured file, or `output.txt` in
-    /// the game folder.
-    pub fn output_path(&self) -> Option<PathBuf> {
-        if let Some(path) = &self.settings.output_file {
-            return Some(path.clone());
-        }
+    /// The folder of the running game, else of the installed one.
+    fn game_dir(&self) -> Option<PathBuf> {
         self.automation
             .game
             .as_ref()
             .map(|g| g.dir.clone())
             .or_else(game::install_dir)
-            .map(|dir| dir.join("output.txt"))
+    }
+
+    /// Where DataCollection writes: the configured file, or the newest
+    /// `output_<date>_<time>.txt` in the game folder.
+    pub fn output_path(&self) -> Option<PathBuf> {
+        if let Some(path) = &self.settings.output_file {
+            return Some(path.clone());
+        }
+        game::newest_output(&self.game_dir()?, None)
+    }
+
+    /// What to monitor for the game's output: the configured file, or the
+    /// newest output file in the game folder written since `since`.
+    fn output_target(&self, since: Option<SystemTime>) -> Option<LiveTarget> {
+        if let Some(path) = &self.settings.output_file {
+            return Some(LiveTarget::File(path.clone()));
+        }
+        Some(LiveTarget::NewestOutput {
+            dir: self.game_dir()?,
+            since,
+        })
     }
 
     /// Runs `work` on a background thread and hands its result to `done` on
@@ -473,6 +492,26 @@ impl AppState {
             move |this, path, cx| match path {
                 Some(path) => this.load(slot, path, cx),
                 None => this.set_status("File selection cancelled."),
+            },
+        );
+    }
+
+    /// Loads the newest output file DataCollection wrote into Data File 1.
+    pub fn load_latest_output(&mut self, cx: &mut Context<Self>) {
+        let configured = self.settings.output_file.clone();
+        let game_dir = self.automation.game.as_ref().map(|g| g.dir.clone());
+        self.run_bg(
+            cx,
+            move || {
+                configured
+                    .or_else(|| game::newest_output(&game_dir.or_else(game::install_dir)?, None))
+            },
+            |this, path, cx| match path {
+                Some(path) if path.is_file() => this.load(0, path, cx),
+                _ => this.fail(
+                    "No DataCollection output file was found in the HOI4 folder.",
+                    cx,
+                ),
             },
         );
     }
@@ -577,17 +616,21 @@ impl AppState {
             DllKind::AdminMenu => "Attaching the admin menu…".to_owned(),
         });
         cx.notify();
+        // The DLL starts a new output file when it loads; older files belong
+        // to earlier sessions. (A DLL that was already loaded keeps writing
+        // its file, so that one counts as new too.)
+        let started = SystemTime::now() - Duration::from_secs(5);
         self.run_bg(
             cx,
             move || inject::inject(kind, &version).map_err(|e| e.to_string()),
-            |this, result, cx| {
+            move |this, result, cx| {
                 this.injecting = false;
                 match result {
                     Ok(message) => {
                         this.set_status(message);
                         this.toast(ToastKind::Success, message, cx);
-                        if this.settings.auto_live {
-                            this.start_auto_live(cx);
+                        if this.settings.auto_live && kind == DllKind::DataCollection {
+                            this.start_auto_live(started, cx);
                         }
                     }
                     Err(err) => this.fail(err, cx),
@@ -685,42 +728,56 @@ impl AppState {
         self.set_status("HOI4 closed.");
     }
 
-    /// Starts live monitoring of the game's output file.
-    fn start_auto_live(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = self.output_path() else {
+    /// Starts live monitoring of the output file the game has written since
+    /// `since`; the file is found (and loaded as Data File 1) once it exists.
+    fn start_auto_live(&mut self, since: SystemTime, cx: &mut Context<Self>) {
+        let Some(target) = self.output_target(Some(since)) else {
             return;
         };
         if !self.live.is_monitoring() {
-            self.start_live_on(path.clone(), cx);
+            self.start_live_on(target, cx);
         }
         self.automation.live_started = true;
-        if self.files[0].source.is_none() && path.is_file() {
-            self.load(0, path, cx);
-        }
         cx.emit(AppEvent::Navigate(Page::Live));
     }
 
     // ----- live monitoring -----------------------------------------------------
 
-    /// The file live monitoring follows: Data File 1, else the game's output.
+    /// The file live monitoring reads (or would read): the one being
+    /// monitored, else Data File 1, else the game's newest output file.
     pub fn live_file(&self) -> Option<PathBuf> {
+        if self.live.is_monitoring() {
+            return self.live.following.clone();
+        }
         self.files[0]
             .path()
             .map(Path::to_path_buf)
             .or_else(|| self.output_path())
     }
 
-    pub fn start_live(&mut self, cx: &mut Context<Self>) {
-        match self.live_file() {
-            Some(path) => self.start_live_on(path, cx),
-            None => self.fail("Load Data File 1 first to monitor it live.", cx),
+    /// What "Start monitoring" follows: Data File 1, else the game's output.
+    fn live_target(&self) -> Option<LiveTarget> {
+        match self.files[0].path() {
+            Some(path) => Some(LiveTarget::File(path.to_path_buf())),
+            None => self.output_target(None),
         }
     }
 
-    fn start_live_on(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        log::info!("Live monitoring {}", path.display());
+    pub fn start_live(&mut self, cx: &mut Context<Self>) {
+        match self.live_target() {
+            Some(target) => self.start_live_on(target, cx),
+            None => self.fail(
+                "HOI4 was not found. Load Data File 1 first to monitor it live.",
+                cx,
+            ),
+        }
+    }
+
+    fn start_live_on(&mut self, target: LiveTarget, cx: &mut Context<Self>) {
+        log::info!("Live monitoring {target:?}");
+        self.live.following = None;
         self.live.monitor = Some(LiveMonitor::start(
-            path,
+            target,
             Duration::from_secs(u64::from(self.live.interval_secs.max(1))),
             self.library_sink(),
             || {},
@@ -729,8 +786,27 @@ impl AppState {
         cx.notify();
     }
 
+    /// The monitor found the file to read. A detected game output file is
+    /// also loaded as Data File 1, unless that holds something else.
+    fn on_live_following(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        log::info!("Live: reading {}", path.display());
+        let previous = self.live.following.replace(path.clone());
+        let slot = self.files[0].path();
+        // Empty, or still showing the file followed before this one.
+        let replace =
+            slot.is_none() || (slot != Some(path.as_path()) && slot == previous.as_deref());
+        if replace {
+            self.set_status(format!(
+                "Found the game's output file: {}",
+                file_name(&path)
+            ));
+            self.load(0, path, cx);
+        }
+    }
+
     pub fn stop_live(&mut self, cx: &mut Context<Self>) {
         // Dropping the monitor stops it; it stores the last data first.
+        self.live.following = None;
         if self.live.monitor.take().is_some() {
             self.live.status = "Monitoring stopped".into();
             log::info!("Live monitoring stopped");
@@ -756,8 +832,10 @@ impl AppState {
         let mut latest = None;
         let mut status = None;
         let mut saved = Vec::new();
+        let mut following = Vec::new();
         for event in monitor.events() {
             match event {
+                LiveEvent::Following(path) => following.push(path),
                 LiveEvent::Updated(data) => latest = Some(data),
                 LiveEvent::Status(message) => status = Some(message),
                 LiveEvent::Saved(Ok(outcome)) => {
@@ -774,7 +852,11 @@ impl AppState {
                 }
             }
         }
-        let changed = latest.is_some() || status.is_some() || !saved.is_empty();
+        let changed =
+            latest.is_some() || status.is_some() || !saved.is_empty() || !following.is_empty();
+        for path in following {
+            self.on_live_following(path, cx);
+        }
         if let Some(message) = status {
             log::info!("Live: {message}");
             self.live.status = message.into();
@@ -787,7 +869,6 @@ impl AppState {
         for outcome in saved {
             self.on_library_changed(outcome);
         }
-        let _ = cx;
         changed
     }
 

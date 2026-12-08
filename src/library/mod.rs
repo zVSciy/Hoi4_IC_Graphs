@@ -610,18 +610,20 @@ fn fingerprint(bytes: &[u8]) -> [u8; 16] {
     xxhash_rust::xxh3::xxh3_128(bytes).to_le_bytes()
 }
 
-/// The file stem, or empty for the usual `output.txt` (its name says nothing
-/// about the game; such games are named "Game #<id>" once inserted).
+/// The file stem, or empty for DataCollection's own `output.txt` and
+/// `output_<date>_<time>.txt` (their names say nothing about the game; such
+/// games are named "Game #<id>" once inserted).
 fn default_name(path: &Path) -> String {
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    if stem.eq_ignore_ascii_case("output") {
-        String::new()
-    } else {
-        stem
+    let is_output = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(crate::game::is_output_name);
+    if is_output {
+        return String::new();
     }
+    path.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 pub fn unix_now() -> i64 {

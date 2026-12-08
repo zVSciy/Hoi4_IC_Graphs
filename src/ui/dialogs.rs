@@ -27,12 +27,18 @@ fn on_own_thread<T: Send + 'static>(
     }
 }
 
-/// Opens in the HOI4 folder (where DataCollection writes `output.txt`) when found.
+/// Opens in the HOI4 folder (where DataCollection writes its
+/// `output_<date>_<time>.txt` files) when found, with the newest one selected.
 pub fn open_data_file(title: &str) -> Option<PathBuf> {
     let title = title.to_owned();
     on_own_thread(move || {
         let mut dialog = FileDialog::new();
         if let Some(dir) = crate::game::install_dir() {
+            if let Some(name) = crate::game::newest_output(&dir, None)
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+            {
+                dialog = dialog.set_file_name(name);
+            }
             dialog = dialog.set_directory(dir);
         }
         dialog

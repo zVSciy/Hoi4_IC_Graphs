@@ -5,6 +5,10 @@
 //! written last line is buffered until its newline arrives. If the file shrinks
 //! (new game session), parsing restarts from scratch.
 //!
+//! DataCollection starts a new `output_<date>_<time>.txt` every session, so
+//! the monitor can follow a folder ([`LiveTarget::NewestOutput`]) instead of
+//! one file and switch to the newest output file whenever one appears.
+//!
 //! With a [`LibrarySink`] the monitor also keeps the game library current:
 //! while new data arrives it stores the file every [`LibrarySink::every`], and
 //! once more when monitoring stops, so nothing has to be saved by hand.
@@ -23,6 +27,7 @@ use std::{
 
 use crate::{
     data::{Accumulator, Dataset},
+    game,
     library::{Library, SaveOutcome},
 };
 
@@ -31,6 +36,35 @@ pub enum LiveEvent {
     Status(String),
     /// The monitored file was stored in the game library.
     Saved(Result<SaveOutcome, String>),
+    /// Now reading this file (sent once per file; a followed folder can
+    /// switch to a newer one).
+    Following(PathBuf),
+}
+
+/// What the monitor reads.
+#[derive(Clone, Debug)]
+pub enum LiveTarget {
+    /// One file.
+    File(PathBuf),
+    /// The newest DataCollection output file in a folder (see
+    /// [`game::newest_output`]), switching when a newer one appears: the DLL
+    /// starts a new timestamped file every session. Files last written before
+    /// `since` are ignored, so an earlier session's file is not mistaken for
+    /// the one about to be written.
+    NewestOutput {
+        dir: PathBuf,
+        since: Option<SystemTime>,
+    },
+}
+
+impl LiveTarget {
+    /// The file to read now.
+    fn resolve(&self) -> Option<PathBuf> {
+        match self {
+            Self::File(path) => Some(path.clone()),
+            Self::NewestOutput { dir, since } => game::newest_output(dir, *since),
+        }
+    }
 }
 
 /// Where and how often the monitor stores the file in the game library.
@@ -55,11 +89,11 @@ pub struct LiveMonitor {
 }
 
 impl LiveMonitor {
-    /// Starts polling `path` every `interval`, saving to the library through
+    /// Starts polling `target` every `interval`, saving to the library through
     /// `sink` if given. `on_event` is called from the worker after each event
     /// is queued (used to wake the UI).
     pub fn start(
-        path: PathBuf,
+        target: LiveTarget,
         interval: Duration,
         sink: Option<LibrarySink>,
         on_event: impl Fn() + Send + 'static,
@@ -68,7 +102,7 @@ impl LiveMonitor {
         let (event_tx, event_rx) = mpsc::channel();
         let thread = std::thread::Builder::new()
             .name("live-monitor".into())
-            .spawn(move || run(path, interval, sink, &command_rx, &event_tx, &on_event))
+            .spawn(move || run(&target, interval, sink, &command_rx, &event_tx, &on_event))
             .expect("failed to spawn live monitor thread");
         Self {
             commands: command_tx,
@@ -98,7 +132,7 @@ impl Drop for LiveMonitor {
 }
 
 fn run(
-    path: PathBuf,
+    target: &LiveTarget,
     interval: Duration,
     sink: Option<LibrarySink>,
     commands: &Receiver<Command>,
@@ -110,10 +144,7 @@ fn run(
         notify();
     };
     send(LiveEvent::Status("Live monitoring started".into()));
-    log::info!(
-        "Live monitoring of {} started (interval {interval:?})",
-        path.display()
-    );
+    log::info!("Live monitoring of {target:?} started (interval {interval:?})");
 
     // Data that has not reached the library yet, and when it last did.
     let mut unsaved = false;
@@ -130,10 +161,35 @@ fn run(
         send(LiveEvent::Saved(result));
     };
 
-    let mut tail = Tail::new(path.clone());
+    let mut tail: Option<Tail> = None;
     let mut missing_reported = false;
     loop {
-        match tail.poll() {
+        // Switch to a newer file (a new session's output) when there is one;
+        // the old file's last data goes to the library first.
+        if let Some(path) = target.resolve()
+            && tail.as_ref().is_none_or(|t| t.path != path)
+        {
+            if let Some(old) = tail.take() {
+                log::info!(
+                    "Live: {} replaced by {}",
+                    old.path.display(),
+                    path.display()
+                );
+                if unsaved {
+                    save(&old.path);
+                }
+            }
+            unsaved = false;
+            last_save = None;
+            missing_reported = false;
+            send(LiveEvent::Following(path.clone()));
+            tail = Some(Tail::new(path));
+        }
+        let result = match &mut tail {
+            Some(tail) => tail.poll(),
+            None => Err(io::ErrorKind::NotFound.into()),
+        };
+        match result {
             Ok(Some(dataset)) => {
                 missing_reported = false;
                 unsaved = true;
@@ -146,7 +202,12 @@ fn run(
             Ok(None) => missing_reported = false,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {
                 if !missing_reported {
-                    send(LiveEvent::Status("Monitoring file not found".into()));
+                    send(LiveEvent::Status(match target {
+                        LiveTarget::File(_) => "Monitoring file not found".into(),
+                        LiveTarget::NewestOutput { .. } => {
+                            "Waiting for DataCollection to write its output file…".into()
+                        }
+                    }));
                     missing_reported = true;
                 }
             }
@@ -157,9 +218,10 @@ fn run(
         }
         if unsaved
             && let Some(sink) = &sink
+            && let Some(tail) = &tail
             && last_save.is_none_or(|t| t.elapsed() >= sink.every)
         {
-            save(&path);
+            save(&tail.path);
             unsaved = false;
             last_save = Some(Instant::now());
         }
@@ -168,8 +230,8 @@ fn run(
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => break,
         }
     }
-    if unsaved {
-        save(&path);
+    if unsaved && let Some(tail) = &tail {
+        save(&tail.path);
     }
     log::info!("Live monitoring stopped");
 }
@@ -263,8 +325,12 @@ mod tests {
             version: "1.19.4".into(),
             every: Duration::from_secs(3600),
         };
-        let monitor =
-            LiveMonitor::start(file.clone(), Duration::from_millis(20), Some(sink), || {});
+        let monitor = LiveMonitor::start(
+            LiveTarget::File(file.clone()),
+            Duration::from_millis(20),
+            Some(sink),
+            || {},
+        );
         // First data is stored right away.
         let first = loop {
             if let Ok(LiveEvent::Saved(result)) = monitor.events.recv() {
@@ -290,6 +356,48 @@ mod tests {
         assert_eq!(games[0].days, 2, "final save on stop");
         assert!(games[0].has_civ);
         drop(library);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn follows_the_newest_output_file() {
+        let dir = std::env::temp_dir().join(format!("hoi4_live_follow_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let next_following = |monitor: &LiveMonitor| loop {
+            match monitor.events.recv_timeout(Duration::from_secs(5)) {
+                Ok(LiveEvent::Following(path)) => break path,
+                Ok(_) => {}
+                Err(err) => panic!("no Following event: {err}"),
+            }
+        };
+
+        let monitor = LiveMonitor::start(
+            LiveTarget::NewestOutput {
+                dir: dir.clone(),
+                since: None,
+            },
+            Duration::from_millis(20),
+            None,
+            || {},
+        );
+        // Nothing yet: it waits for the file to appear.
+        let first = dir.join("output_2026-12-07_20-00-00.txt");
+        std::fs::write(&first, " 1:00, 1 Jan, 1936 GER MIL 1 1.5\n").unwrap();
+        let old = SystemTime::now() - Duration::from_secs(60);
+        File::options()
+            .write(true)
+            .open(&first)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        assert_eq!(next_following(&monitor), first);
+
+        // A new session writes a new file: the monitor switches to it.
+        let second = dir.join("output_2026-12-08_03-01-17.txt");
+        std::fs::write(&second, " 1:00, 1 Jan, 1936 SOV MIL 1 2.5\n").unwrap();
+        assert_eq!(next_following(&monitor), second);
+        drop(monitor);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

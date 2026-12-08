@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
     thread::JoinHandle,
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use rustc_hash::FxHashMap;
@@ -45,6 +45,30 @@ fn steam_library_paths(vdf: &str) -> impl Iterator<Item = PathBuf> + '_ {
         let value = rest.strip_prefix('"')?.strip_suffix('"')?;
         Some(PathBuf::from(value.replace("\\\\", "\\")))
     })
+}
+
+/// Whether `name` is a file DataCollection writes: `output_<date>_<time>.txt`
+/// (one per session, e.g. `output_2026-12-08_03-01-17.txt`) or the plain
+/// `output.txt` of older builds.
+pub fn is_output_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name == "output.txt" || (name.starts_with("output_") && name.ends_with(".txt"))
+}
+
+/// The DataCollection output file in `dir` written to last, ignoring files
+/// last written before `since`.
+pub fn newest_output(dir: &Path, since: Option<SystemTime>) -> Option<PathBuf> {
+    fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_str().is_some_and(is_output_name))
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok().filter(fs::Metadata::is_file)?;
+            Some((meta.modified().ok()?, entry.path()))
+        })
+        .filter(|(modified, _)| since.is_none_or(|since| *modified >= since))
+        .max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
+        .map(|(_, path)| path)
 }
 
 /// The game version from the Paradox launcher's `launcher-settings.json`
@@ -322,6 +346,45 @@ mod tests {
         names.sort();
         assert!(names.windows(2).all(|w| w[0] != w[1]), "duplicate name");
         assert_eq!(CountryNames::builtin().len(), COUNTRY_NAMES.len());
+    }
+
+    #[test]
+    fn recognises_output_names() {
+        assert!(is_output_name("output.txt"));
+        assert!(is_output_name("output_2026-12-08_03-01-17.txt"));
+        assert!(is_output_name("Output_2026-12-08_03-01-17.TXT"));
+        assert!(!is_output_name("console_history.txt"));
+        assert!(!is_output_name("output_2026-12-08_03-01-17.log"));
+        assert!(!is_output_name("my_output.txt"));
+    }
+
+    #[test]
+    fn finds_newest_output() {
+        let dir = std::env::temp_dir().join(format!("hoi4_newest_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(newest_output(&dir, None), None);
+
+        let set_age = |name: &str, secs_ago: u64| {
+            let path = dir.join(name);
+            fs::write(&path, "x\n").unwrap();
+            let file = fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(secs_ago))
+                .unwrap();
+            path
+        };
+        set_age("output.txt", 300);
+        let older = set_age("output_2026-12-07_20-00-00.txt", 200);
+        let newer = set_age("output_2026-12-08_03-01-17.txt", 100);
+        set_age("console_history.txt", 0);
+
+        assert_eq!(newest_output(&dir, None), Some(newer.clone()));
+        let since = SystemTime::now() - Duration::from_secs(150);
+        assert_eq!(newest_output(&dir, Some(since)), Some(newer));
+        let since = SystemTime::now() - Duration::from_secs(50);
+        assert_eq!(newest_output(&dir, Some(since)), None);
+        assert!(older.is_file());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

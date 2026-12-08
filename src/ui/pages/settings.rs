@@ -153,7 +153,7 @@ impl SettingsPage {
             None => "HOI4 is not watched.".to_owned(),
         };
         let output = s.output_file.as_ref().map_or_else(
-            || "output.txt in the HOI4 folder".to_owned(),
+            || "Newest output_<date>_<time>.txt in the HOI4 folder".to_owned(),
             |p| p.display().to_string(),
         );
         let watch = s.watch_game;

@@ -55,10 +55,15 @@ in the sidebar always shows whether HOI4 is running and whether a DLL exists for
 
 ## 3. Loading data files
 
-DataCollection writes `output.txt` into your **HOI4 game folder**. To load it:
+DataCollection writes a new file named after the time it started, such as
+`output_2026-12-08_03-01-17.txt`, into your **HOI4 game folder** every session. You don't have to
+look for it:
 
-- click **Browse** on the **Data File 1** or **Data File 2** card of the **Theatre** page (the dialog
-  opens in the game folder),
+- automatic mode and **Start monitoring** on the **Live** page find the newest one and load it as
+  Data File 1,
+- click **Latest** on the **Data File 1** card of the **Theatre** page to load the newest one, or
+- click **Browse** on the **Data File 1** or **Data File 2** card (the dialog opens in the game
+  folder with the newest file selected),
 - drag one or two files onto the window, or
 - pass them on the command line: `HOI4_Analyzer.exe output.txt [second.txt]`.
 
@@ -185,8 +190,10 @@ The folder button in the library's toolbar shows it. Back it up by copying that 
 
 ## 8. Live monitoring
 
-The **Live** page follows `output.txt` while you play. Only newly written data is read on each
-check, so the graphs stay current even late in a long campaign.
+The **Live** page follows the game's newest output file while you play, and switches to the new one
+when DataCollection starts another session. Only newly written data is read on each check, so the
+graphs stay current even late in a long campaign. With Data File 1 loaded, it follows that file
+instead.
 
 - Automatic mode starts it for you; otherwise open it and click **Start monitoring**. While it runs,
   a pulsing dot next to **Live** in the sidebar shows it.

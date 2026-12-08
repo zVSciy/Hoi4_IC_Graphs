@@ -58,7 +58,8 @@ impl TheatrePage {
                 .text_size(px(12.))
                 .text_color(theme::text_faint())
                 .child(if slot == 0 {
-                    "Browse for output.txt, or drop a file anywhere on the window."
+                    "Load the latest game output, browse for a file, or drop one anywhere on \
+                     the window."
                 } else {
                     "Optional: a second game to compare against."
                 })
@@ -132,6 +133,7 @@ impl TheatrePage {
 
         let state_handle = self.state.clone();
         let state_clear = self.state.clone();
+        let state_latest = self.state.clone();
         widgets::card()
             .flex_1()
             .min_w(px(0.))
@@ -170,6 +172,22 @@ impl TheatrePage {
                                                 .on_click(move |_, _, cx| {
                                                     state_clear
                                                         .update(cx, |s, cx| s.clear_slot(slot, cx))
+                                                }),
+                                        )
+                                    })
+                                    .when(slot == 0, |this| {
+                                        this.child(
+                                            button("load-latest", "Latest")
+                                                .icon(Icon::Crosshair)
+                                                .compact()
+                                                .tooltip(
+                                                    "Load the newest file DataCollection wrote \
+                                                     in the HOI4 folder",
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    state_latest.update(cx, |s, cx| {
+                                                        s.load_latest_output(cx)
+                                                    })
                                                 }),
                                         )
                                     })
