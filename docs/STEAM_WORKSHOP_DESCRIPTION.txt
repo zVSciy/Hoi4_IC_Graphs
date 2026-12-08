@@ -1,0 +1,55 @@
+[h1]HOI4 IC Analyzer: chart the industrial war of every campaign[/h1]
+
+Ever wondered exactly when the Soviets out-produced the Reich, or how far ahead the Allies really were by 1943? [b]HOI4 IC Analyzer[/b] records the military, naval and civilian factory output of [b]every country, every day[/b] of your campaign and turns it into clean, interactive charts.
+
+[quote][b]This is a standalone Windows program, not an in-game mod.[/b] The Workshop item contains a zip with the app. You do [b]not[/b] need to enable it in a playset, and it changes no game files, so it does not affect your checksum or achievements.[/quote]
+
+Current version: [b]v3.2.2[/b] · Windows 10/11, 64-bit · HOI4 1.16 to 1.20
+
+[hr][/hr]
+
+[h2]Features[/h2]
+[list]
+[*][b]Fully automatic:[/b] start the app, start HOI4, play. It detects the game, starts recording once the game has loaded, and follows your campaign live.
+[*][b]Graphs per country or faction:[/b] daily output and running totals for military, naval and civilian IC, with smoothing and a share-of-total view (Axis vs. Allies vs. everyone else).
+[*][b]Hover, zoom and pan:[/b] read every line's exact value on any day of the war.
+[*][b]Rankings:[/b] every nation on any date, ordered by output, with its share of the world total.
+[*][b]Compare campaigns:[/b] put two games side by side, optionally aligned by days since start. Great for "my Germany vs. last week's Germany".
+[*][b]Game library:[/b] every campaign is saved automatically, compressed, and reopens instantly. Rename, annotate, compare or share them.
+[*][b]Multiplayer friendly:[/b] define your own groups, e.g. [i]Team 1: GER ITA JAP[/i], and chart teams against each other.
+[*][b]Export:[/b] interactive HTML pages, CSV for spreadsheets, or PNG images for Reddit and Discord.
+[*][b]Fast:[/b] written in Rust. A full 1936–1945 campaign log (43 MB) is parsed in about 20 ms.
+[/list]
+
+[h2]How to install[/h2]
+[olist]
+[*]Click [b]Subscribe[/b]. Steam downloads the item to:
+[code]<Steam library>\steamapps\workshop\content\394360\<this item's id>\[/code]
+(The id is the number at the end of this page's URL.)
+[*]Unzip [b]HOI4_Analyzer-…-windows-x64.zip[/b] anywhere you like, e.g. your desktop.
+[*]Run [b]HOI4_Analyzer.exe[/b] and leave it open. No installation needed.
+[*]Start Hearts of Iron IV and play. The app does the rest.
+[/olist]
+
+When the item updates, unzip the new version over the old one. Your settings and saved games are kept.
+
+[h2]New HOI4 patch?[/h2]
+Recording needs a DataCollection DLL that matches your game version. Versions 1.16 to 1.20 are built in. For a newer patch, add its DLL in [b]Settings → DataCollection DLLs → Add DLL…[/b]; you don't need a new app version. For safety, recording only starts automatically when a DLL made for your exact version is available.
+
+[h2]How it works, and a word on antivirus[/h2]
+To read the numbers, the app loads a small DataCollection DLL into the running [b]hoi4.exe[/b], which writes daily production figures to a text file that the app then charts. It does not touch your save files.
+
+Because it loads a DLL into another process, some antivirus programs flag it. The app's source code is public under the MIT License, so you can read it or [url=https://github.com/zVSciy/Hoi4_IC_Graphs/blob/main/docs/BUILDING.md]build it yourself[/url]. Every GitHub release lists SHA-256 checksums to verify your download.
+
+[h2]Links[/h2]
+[list]
+[*][url=https://github.com/zVSciy/Hoi4_IC_Graphs]Source code on GitHub[/url]
+[*][url=https://github.com/zVSciy/Hoi4_IC_Graphs/blob/main/docs/USER_GUIDE.md]User guide[/url]
+[*][url=https://github.com/zVSciy/Hoi4_IC_Graphs/issues]Report a bug or suggest a feature[/url]
+[*][url=https://github.com/zVSciy/Hoi4_IC_Graphs/releases/latest]Direct download (GitHub releases)[/url]
+[/list]
+
+Found a bug? Leave a comment below or open an issue on GitHub. Screenshots of your wildest IC graphs are very welcome!
+
+[hr][/hr]
+[i]A fan-made tool, not affiliated with or endorsed by Paradox Interactive. Hearts of Iron IV is a trademark of Paradox Interactive AB. Data collection loads a DLL into the running game; use it at your own risk.[/i]
