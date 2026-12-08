@@ -6,6 +6,9 @@ Ever wondered exactly when the Soviets out-produced the Reich, or how far ahead 
 
 Current version: [b]v3.2.2[/b] · Windows 10/11, 64-bit · HOI4 1.16 to 1.20
 
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/01-load-and-chart.gif[/img]
+[i]A full 1936–1944 campaign (43 MB, 105 nations) loaded and charted in real time.[/i]
+
 [hr][/hr]
 
 [h2]Features[/h2]
@@ -20,6 +23,22 @@ Current version: [b]v3.2.2[/b] · Windows 10/11, 64-bit · HOI4 1.16 to 1.20
 [*][b]Export:[/b] interactive HTML pages, CSV for spreadsheets, or PNG images for Reddit and Discord.
 [*][b]Fast:[/b] written in Rust. A full 1936–1945 campaign log (43 MB) is parsed in about 20 ms.
 [/list]
+
+[h2]See it in action[/h2]
+[b]Military, naval or civilian IC, any smoothing, values or share, any nations:[/b]
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/02-chart-options.gif[/img]
+
+[b]Axis vs. Allies vs. everyone else, and their share of the world's output:[/b]
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/03-factions-share.gif[/img]
+
+[b]Hover for exact values, scroll to zoom, drag to pan, double-click to reset:[/b]
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/04-hover-zoom-pan.gif[/img]
+
+[b]Rankings: drag through the war and watch the industrial powers rise and fall:[/b]
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/05-rankings-over-time.gif[/img]
+
+[b]Compare two campaigns from your library on the same chart:[/b]
+[img]https://raw.githubusercontent.com/zVSciy/Hoi4_IC_Graphs/main/workshop/gifs/06-compare-campaigns.gif[/img]
 
 [h2]How to install[/h2]
 [olist]

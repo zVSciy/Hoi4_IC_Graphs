@@ -163,12 +163,27 @@ shows.
    [`workshop/screenshots/`](../workshop/screenshots/). They are numbered in showcase order, one
    per feature: charts, hover readout, factions share, comparing campaigns, rankings, live
    monitoring, library, theatre, zoom, civilian IC, naval IC, export and settings.
-3. **Visibility:** in the sidebar, set **Visibility** to **Public** (try **Friends only** first if
+3. **Animated GIFs:** the description embeds the GIFs from [`workshop/gifs/`](../workshop/gifs/)
+   with `[img]` tags that point to `raw.githubusercontent.com/.../main/workshop/gifs/...`. Steam
+   loads them from GitHub, so **push them to `main` before you paste the description**, or the
+   page shows broken images. They are 0.8–2 MB each, 960 px wide, recorded from the app at real
+   speed:
+
+   | File | Shows |
+   | --- | --- |
+   | `01-load-and-chart.gif` | Loading the 43 MB campaign and opening the charts |
+   | `02-chart-options.gif` | Military/naval/civilian, smoothing, share %, picking nations |
+   | `03-factions-share.gif` | Factions chart and share of world output |
+   | `04-hover-zoom-pan.gif` | Hover readout, zoom, pan and reset |
+   | `05-rankings-over-time.gif` | Dragging the rankings date from 1936 to 1944 |
+   | `06-compare-campaigns.gif` | Comparing two library games on one chart |
+
+4. **Visibility:** in the sidebar, set **Visibility** to **Public** (try **Friends only** first if
    you want to test the download).
-4. **Test as a subscriber:** subscribe on another account or check the download folder:
+5. **Test as a subscriber:** subscribe on another account or check the download folder:
    `<Steam library>\steamapps\workshop\content\394360\<item id>\`. The zip should be there and
    unzip to a working exe.
-5. **Optional:** add a link to the Workshop item in the main `README.md`.
+6. **Optional:** add a link to the Workshop item in the main `README.md`.
 
 ## 7. Publishing an update
 
