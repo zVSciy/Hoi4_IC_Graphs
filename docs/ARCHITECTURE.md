@@ -23,7 +23,8 @@ A map of the code for contributors. Each module also starts with a doc comment
    the running game version and loads it into the game with `LoadLibraryW`. The DLL appends lines
    like `DLL: 12:00, 1 January, 1936 GER MIL 12 34.50` (time, date, tag, metric, units, IC) to a
    new `output_<date>_<time>.txt` in the game folder each session; `game::newest_output` finds the
-   current one and `live::LiveMonitor` switches to a newer one when it appears.
+   current one, skipping files an `OutputSnapshot` taken before injection shows were already there
+   and unchanged, and `live::LiveMonitor` switches to a newer one when it appears.
 2. **Parse.** `data::parser` is a hand-written single-pass parser (no regex, no allocations per
    line). `data::accumulator` sums the records into a grid of countries × days, and
    `data::Dataset` is the immutable result.

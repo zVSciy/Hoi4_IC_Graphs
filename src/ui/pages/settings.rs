@@ -152,8 +152,8 @@ impl SettingsPage {
             None if s.watch_game => "HOI4 is not running.".to_owned(),
             None => "HOI4 is not watched.".to_owned(),
         };
-        let output = s.output_file.as_ref().map_or_else(
-            || "Newest output_<date>_<time>.txt in the HOI4 folder".to_owned(),
+        let output = s.output_dir.as_ref().map_or_else(
+            || "The HOI4 folder (a new output_<date>_<time>.txt every session)".to_owned(),
             |p| p.display().to_string(),
         );
         let watch = s.watch_game;
@@ -240,7 +240,7 @@ impl SettingsPage {
                 set(|s, on| s.auto_live = on),
             ))
             .child(
-                field_row("Output file")
+                field_row("Output folder")
                     .child(
                         div()
                             .flex_1()
@@ -258,15 +258,11 @@ impl SettingsPage {
                                 let handle = choose.clone();
                                 cx.spawn(async move |cx| {
                                     let path = cx
-                                        .background_spawn(async {
-                                            dialogs::open_data_file(
-                                                "Where DataCollection writes its data",
-                                            )
-                                        })
+                                        .background_spawn(async { dialogs::pick_output_folder() })
                                         .await;
                                     if let Some(path) = path {
                                         let _ = handle.update(cx, |st, cx| {
-                                            st.update_settings(cx, |s| s.output_file = Some(path))
+                                            st.update_settings(cx, |s| s.output_dir = Some(path))
                                         });
                                     }
                                 })
@@ -277,10 +273,10 @@ impl SettingsPage {
                         button("output-default", "Default")
                             .compact()
                             .ghost()
-                            .disabled(s.output_file.is_none())
+                            .disabled(s.output_dir.is_none())
                             .on_click(move |_, _, cx| {
                                 reset.update(cx, |st, cx| {
-                                    st.update_settings(cx, |s| s.output_file = None)
+                                    st.update_settings(cx, |s| s.output_dir = None)
                                 })
                             }),
                     ),

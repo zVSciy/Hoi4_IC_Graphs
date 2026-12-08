@@ -25,8 +25,17 @@ All notable changes to this project are documented here. The format is based on
   `output_<date>_<time>.txt` every session, but the app only looked for `output.txt`. Automatic
   mode and live monitoring now follow the newest output file, switch to a new one when the next
   session starts, and load it as Data File 1.
+- Live monitoring no longer picks up an earlier session's output file when several are in the
+  game folder. Files that were already there when monitoring started (or when DataCollection was
+  injected) are ignored until they are written to again, so it waits for the new session's file.
+  **Start monitoring** with an old output file in Data File 1 also waits for the new one, and the
+  new file replaces the old one in Data File 1.
 
 ### Changed
+
+- The **Output file** setting is now **Output folder**: DataCollection starts a new file every
+  session, so a single pinned file soon pointed at an old session. A file chosen in an earlier
+  version is turned into its folder.
 
 - New user interface built with GPUI instead of egui. Everything is now in one window, with a
   sidebar for Theatre (files, nations, generate), Charts (one tab per graph), Live, Library,

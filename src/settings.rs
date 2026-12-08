@@ -34,8 +34,11 @@ pub struct Settings {
     pub inject_delay_secs: u32,
     /// Start live monitoring after data collection is running.
     pub auto_live: bool,
-    /// Where DataCollection writes; `None` = `output.txt` in the game folder.
-    pub output_file: Option<PathBuf>,
+    /// The folder DataCollection writes its `output_<date>_<time>.txt` files
+    /// to; `None` = the game folder. Older versions stored one file here
+    /// (`output_file`); [`Settings::load`] turns that into its folder.
+    #[serde(alias = "output_file")]
+    pub output_dir: Option<PathBuf>,
 
     // --- live dashboard & library
     pub live_interval_secs: u32,
@@ -72,7 +75,7 @@ impl Default for Settings {
             auto_inject: true,
             inject_delay_secs: 30,
             auto_live: true,
-            output_file: None,
+            output_dir: None,
             live_interval_secs: 2,
             auto_save: true,
             live_save_every_secs: 30,
@@ -110,15 +113,40 @@ impl Settings {
     /// Loads settings, falling back to defaults if the file is missing or broken.
     pub fn load(path: &Path) -> Self {
         match std::fs::read_to_string(path) {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|err| {
-                log::warn!(
-                    "Ignoring unreadable settings file {}: {err}",
-                    path.display()
-                );
-                Self::default()
-            }),
+            Ok(text) => serde_json::from_str::<Self>(&text)
+                .map(Self::migrated)
+                .unwrap_or_else(|err| {
+                    log::warn!(
+                        "Ignoring unreadable settings file {}: {err}",
+                        path.display()
+                    );
+                    Self::default()
+                }),
             Err(_) => Self::default(),
         }
+    }
+
+    /// Fixes values an older version stored differently.
+    fn migrated(mut self) -> Self {
+        // Once one output file, but DataCollection starts a new one every
+        // session: pinning one would keep reading an old session's data.
+        if let Some(path) = self.output_dir.take() {
+            let is_file = path.is_file()
+                || path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(crate::game::is_output_name);
+            self.output_dir = if is_file {
+                log::info!(
+                    "Output file setting {} replaced by its folder",
+                    path.display()
+                );
+                path.parent().map(Path::to_path_buf)
+            } else {
+                Some(path)
+            };
+        }
+        self
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
@@ -156,6 +184,17 @@ mod tests {
         assert_eq!(
             loaded.inject_delay_secs,
             Settings::default().inject_delay_secs
+        );
+
+        // A pinned output file becomes its folder.
+        std::fs::write(
+            &path,
+            r#"{ "output_file": "D:\\HOI4\\output_2026-12-08_03-01-17.txt" }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            Settings::load(&path).output_dir,
+            Some(PathBuf::from(r"D:\HOI4"))
         );
 
         std::fs::write(&path, "not json").unwrap();

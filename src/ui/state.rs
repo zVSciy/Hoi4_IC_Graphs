@@ -23,7 +23,7 @@ use crate::{
         rankings,
     },
     data::{self, Dataset, Metric, Tag},
-    game::{self, CountryNames, GameEvent, GameWatcher, RunningGame},
+    game::{self, CountryNames, GameEvent, GameWatcher, OutputSnapshot, RunningGame},
     inject::{self, DllKind},
     library::{self, GameMeta, Library, SaveOutcome},
     live::{LibrarySink, LiveEvent, LiveMonitor, LiveTarget},
@@ -403,25 +403,36 @@ impl AppState {
             .or_else(game::install_dir)
     }
 
-    /// Where DataCollection writes: the configured file, or the newest
-    /// `output_<date>_<time>.txt` in the game folder.
-    pub fn output_path(&self) -> Option<PathBuf> {
-        if let Some(path) = &self.settings.output_file {
-            return Some(path.clone());
-        }
-        game::newest_output(&self.game_dir()?, None)
+    /// The folder DataCollection writes to: the configured one, else the
+    /// game folder.
+    fn output_dir(&self) -> Option<PathBuf> {
+        self.settings.output_dir.clone().or_else(|| self.game_dir())
     }
 
-    /// What to monitor for the game's output: the configured file, or the
-    /// newest output file in the game folder written since `since`.
-    fn output_target(&self, since: Option<SystemTime>) -> Option<LiveTarget> {
-        if let Some(path) = &self.settings.output_file {
-            return Some(LiveTarget::File(path.clone()));
+    /// [`Self::output_dir`] for a background thread: looking for the game
+    /// installation can take a moment.
+    fn output_dir_lazy(&self) -> impl FnOnce() -> Option<PathBuf> + Send + 'static {
+        let known = self
+            .settings
+            .output_dir
+            .clone()
+            .or_else(|| self.automation.game.as_ref().map(|g| g.dir.clone()));
+        move || known.or_else(game::install_dir)
+    }
+
+    /// The newest `output_<date>_<time>.txt` DataCollection wrote.
+    pub fn output_path(&self) -> Option<PathBuf> {
+        game::newest_output(&self.output_dir()?, None)
+    }
+
+    /// Follows the output file DataCollection writes in `dir` from now on,
+    /// skipping the files of earlier sessions already there.
+    fn new_output_target(dir: PathBuf) -> LiveTarget {
+        let existing = OutputSnapshot::take(&dir);
+        LiveTarget::NewestOutput {
+            dir,
+            existing: Some(existing),
         }
-        Some(LiveTarget::NewestOutput {
-            dir: self.game_dir()?,
-            since,
-        })
     }
 
     /// Runs `work` on a background thread and hands its result to `done` on
@@ -498,14 +509,10 @@ impl AppState {
 
     /// Loads the newest output file DataCollection wrote into Data File 1.
     pub fn load_latest_output(&mut self, cx: &mut Context<Self>) {
-        let configured = self.settings.output_file.clone();
-        let game_dir = self.automation.game.as_ref().map(|g| g.dir.clone());
+        let dir = self.output_dir_lazy();
         self.run_bg(
             cx,
-            move || {
-                configured
-                    .or_else(|| game::newest_output(&game_dir.or_else(game::install_dir)?, None))
-            },
+            move || game::newest_output(&dir()?, None),
             |this, path, cx| match path {
                 Some(path) if path.is_file() => this.load(0, path, cx),
                 _ => this.fail(
@@ -616,21 +623,37 @@ impl AppState {
             DllKind::AdminMenu => "Attaching the admin menu…".to_owned(),
         });
         cx.notify();
-        // The DLL starts a new output file when it loads; older files belong
-        // to earlier sessions. (A DLL that was already loaded keeps writing
-        // its file, so that one counts as new too.)
-        let started = SystemTime::now() - Duration::from_secs(5);
+        // The DLL starts a new output file when it loads; the files already
+        // there belong to earlier sessions, so note them first. (A DLL that
+        // was already loaded keeps writing its file, which then counts as new
+        // as soon as it grows.)
+        let output_dir = self.output_dir_lazy();
         self.run_bg(
             cx,
-            move || inject::inject(kind, &version).map_err(|e| e.to_string()),
-            move |this, result, cx| {
+            move || {
+                let existing = (kind == DllKind::DataCollection)
+                    .then(output_dir)
+                    .flatten()
+                    .map(|dir| {
+                        let existing = OutputSnapshot::take(&dir);
+                        LiveTarget::NewestOutput {
+                            dir,
+                            existing: Some(existing),
+                        }
+                    });
+                let result = inject::inject(kind, &version).map_err(|e| e.to_string());
+                (existing, result)
+            },
+            move |this, (target, result), cx| {
                 this.injecting = false;
                 match result {
                     Ok(message) => {
                         this.set_status(message);
                         this.toast(ToastKind::Success, message, cx);
-                        if this.settings.auto_live && kind == DllKind::DataCollection {
-                            this.start_auto_live(started, cx);
+                        if this.settings.auto_live
+                            && let Some(target) = target
+                        {
+                            this.start_auto_live(target, cx);
                         }
                     }
                     Err(err) => this.fail(err, cx),
@@ -728,12 +751,9 @@ impl AppState {
         self.set_status("HOI4 closed.");
     }
 
-    /// Starts live monitoring of the output file the game has written since
-    /// `since`; the file is found (and loaded as Data File 1) once it exists.
-    fn start_auto_live(&mut self, since: SystemTime, cx: &mut Context<Self>) {
-        let Some(target) = self.output_target(Some(since)) else {
-            return;
-        };
+    /// Starts live monitoring of the output file the injected DLL writes; the
+    /// file is found (and loaded as Data File 1) once it exists.
+    fn start_auto_live(&mut self, target: LiveTarget, cx: &mut Context<Self>) {
         if !self.live.is_monitoring() {
             self.start_live_on(target, cx);
         }
@@ -756,10 +776,14 @@ impl AppState {
     }
 
     /// What "Start monitoring" follows: Data File 1, else the game's output.
+    /// A DataCollection output file in Data File 1 most likely holds an
+    /// earlier session, so its folder is followed instead: the file itself
+    /// only if it is still being written, else the next session's file.
     fn live_target(&self) -> Option<LiveTarget> {
         match self.files[0].path() {
-            Some(path) => Some(LiveTarget::File(path.to_path_buf())),
-            None => self.output_target(None),
+            Some(path) if !is_output_file(path) => Some(LiveTarget::File(path.to_path_buf())),
+            Some(path) => Some(Self::new_output_target(path.parent()?.to_path_buf())),
+            None => Some(Self::new_output_target(self.output_dir()?)),
         }
     }
 
@@ -792,9 +816,12 @@ impl AppState {
         log::info!("Live: reading {}", path.display());
         let previous = self.live.following.replace(path.clone());
         let slot = self.files[0].path();
-        // Empty, or still showing the file followed before this one.
-        let replace =
-            slot.is_none() || (slot != Some(path.as_path()) && slot == previous.as_deref());
+        // Empty, still showing the file followed before this one, or showing
+        // an earlier session's output from the same folder.
+        let earlier_output =
+            slot.is_some_and(|slot| is_output_file(slot) && slot.parent() == path.parent());
+        let replace = slot != Some(path.as_path())
+            && (slot.is_none() || slot == previous.as_deref() || earlier_output);
         if replace {
             self.set_status(format!(
                 "Found the game's output file: {}",
@@ -1562,4 +1589,11 @@ pub fn file_name(path: &Path) -> String {
         || path.display().to_string(),
         |n| n.to_string_lossy().into_owned(),
     )
+}
+
+/// Whether `path` is named like a DataCollection output file.
+fn is_output_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(game::is_output_name)
 }

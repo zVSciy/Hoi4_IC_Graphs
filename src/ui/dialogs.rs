@@ -50,6 +50,20 @@ pub fn open_data_file(title: &str) -> Option<PathBuf> {
     })
 }
 
+/// The folder DataCollection writes its output files to; starts in the HOI4
+/// folder when found.
+pub fn pick_output_folder() -> Option<PathBuf> {
+    on_own_thread(|| {
+        let mut dialog = FileDialog::new();
+        if let Some(dir) = crate::game::install_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog
+            .set_title("Folder DataCollection writes its output files to")
+            .pick_folder()
+    })
+}
+
 pub fn save_file(filter_name: &str, extension: &str, default_stem: &str) -> Option<PathBuf> {
     let (filter_name, extension) = (filter_name.to_owned(), extension.to_owned());
     let file_name = format!("{default_stem}.{extension}");

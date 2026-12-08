@@ -27,7 +27,7 @@ use std::{
 
 use crate::{
     data::{Accumulator, Dataset},
-    game,
+    game::{self, OutputSnapshot},
     library::{Library, SaveOutcome},
 };
 
@@ -48,12 +48,12 @@ pub enum LiveTarget {
     File(PathBuf),
     /// The newest DataCollection output file in a folder (see
     /// [`game::newest_output`]), switching when a newer one appears: the DLL
-    /// starts a new timestamped file every session. Files last written before
-    /// `since` are ignored, so an earlier session's file is not mistaken for
-    /// the one about to be written.
+    /// starts a new timestamped file every session. Files in `existing` that
+    /// have not been written to since are ignored, so an earlier session's
+    /// file is not mistaken for the one about to be written.
     NewestOutput {
         dir: PathBuf,
-        since: Option<SystemTime>,
+        existing: Option<OutputSnapshot>,
     },
 }
 
@@ -62,7 +62,7 @@ impl LiveTarget {
     fn resolve(&self) -> Option<PathBuf> {
         match self {
             Self::File(path) => Some(path.clone()),
-            Self::NewestOutput { dir, since } => game::newest_output(dir, *since),
+            Self::NewestOutput { dir, existing } => game::newest_output(dir, existing.as_ref()),
         }
     }
 }
@@ -204,6 +204,15 @@ fn run(
                 if !missing_reported {
                     send(LiveEvent::Status(match target {
                         LiveTarget::File(_) => "Monitoring file not found".into(),
+                        LiveTarget::NewestOutput {
+                            existing: Some(existing),
+                            ..
+                        } if !existing.is_empty() => format!(
+                            "Waiting for DataCollection to write a new output file \
+                             ({} older one{} ignored)…",
+                            existing.len(),
+                            if existing.len() == 1 { "" } else { "s" }
+                        ),
                         LiveTarget::NewestOutput { .. } => {
                             "Waiting for DataCollection to write its output file…".into()
                         }
@@ -372,16 +381,20 @@ mod tests {
             }
         };
 
+        // An earlier session's file, the newest by name and age: it is
+        // never picked up, because it is not written to again.
+        let stale = dir.join("output_2027-01-01_00-00-00.txt");
+        std::fs::write(&stale, " 1:00, 1 Jan, 1936 ITA MIL 1 9.0\n").unwrap();
         let monitor = LiveMonitor::start(
             LiveTarget::NewestOutput {
                 dir: dir.clone(),
-                since: None,
+                existing: Some(OutputSnapshot::take(&dir)),
             },
             Duration::from_millis(20),
             None,
             || {},
         );
-        // Nothing yet: it waits for the file to appear.
+        // Nothing new yet: it waits for the file to appear.
         let first = dir.join("output_2026-12-07_20-00-00.txt");
         std::fs::write(&first, " 1:00, 1 Jan, 1936 GER MIL 1 1.5\n").unwrap();
         let old = SystemTime::now() - Duration::from_secs(60);

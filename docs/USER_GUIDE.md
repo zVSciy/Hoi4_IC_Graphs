@@ -190,10 +190,11 @@ The folder button in the library's toolbar shows it. Back it up by copying that 
 
 ## 8. Live monitoring
 
-The **Live** page follows the game's newest output file while you play, and switches to the new one
-when DataCollection starts another session. Only newly written data is read on each check, so the
-graphs stay current even late in a long campaign. With Data File 1 loaded, it follows that file
-instead.
+The **Live** page follows the output file DataCollection writes while you play, and switches to the
+new one when DataCollection starts another session. Output files of earlier sessions are ignored:
+until the new session's file appears (or an existing one is written to again), the page says it is
+waiting. Only newly written data is read on each check, so the graphs stay current even late in a
+long campaign. With some other file loaded as Data File 1, it follows that file instead.
 
 - Automatic mode starts it for you; otherwise open it and click **Start monitoring**. While it runs,
   a pulsing dot next to **Live** in the sidebar shows it.
@@ -209,7 +210,7 @@ instead.
 
 | Section | Options |
 | --- | --- |
-| **HOI4 & data collection** | Watch for the game, pick the matching DLL version, start collection automatically (and how long to wait after the game starts), open live monitoring automatically, where DataCollection writes its file. |
+| **HOI4 & data collection** | Watch for the game, pick the matching DLL version, start collection automatically (and how long to wait after the game starts), open live monitoring automatically, the folder DataCollection writes its files to (only needed if it is not the game folder). |
 | **DataCollection DLLs** | All available versions and where each comes from (built in, added by you, or a `DataCollection` folder next to the app). **Add DLL…** adds the DLL for a new game version; the version is read from a file name like `DataCollection_1.19.5.dll`. Added DLLs can be removed again. |
 | **Library & live monitoring** | Automatic saving, how often the live file is checked, how often a running game is saved. |
 | **Graphs** | Nation names or tags, same colour per country, default smoothing. |

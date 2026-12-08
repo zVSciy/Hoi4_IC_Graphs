@@ -55,20 +55,63 @@ pub fn is_output_name(name: &str) -> bool {
     name == "output.txt" || (name.starts_with("output_") && name.ends_with(".txt"))
 }
 
-/// The DataCollection output file in `dir` written to last, ignoring files
-/// last written before `since`.
-pub fn newest_output(dir: &Path, since: Option<SystemTime>) -> Option<PathBuf> {
+/// Size and modification time of every DataCollection output file in a folder
+/// at one moment, to tell the files of earlier sessions from the one a new
+/// session writes (see [`newest_output`]).
+#[derive(Clone, Debug, Default)]
+pub struct OutputSnapshot(FxHashMap<PathBuf, (u64, SystemTime)>);
+
+impl OutputSnapshot {
+    pub fn take(dir: &Path) -> Self {
+        Self(
+            output_files(dir)
+                .map(|(path, len, modified)| (path, (len, modified)))
+                .collect(),
+        )
+    }
+
+    /// Whether `path` existed when the snapshot was taken and has not been
+    /// written to since.
+    fn unchanged(&self, path: &Path, len: u64, modified: SystemTime) -> bool {
+        self.0.get(path) == Some(&(len, modified))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// The DataCollection output files in `dir` with their size and modification
+/// time. The metadata is read from each file rather than from the folder
+/// listing: Windows updates the listing of a file that is open for writing
+/// only lazily.
+fn output_files(dir: &Path) -> impl Iterator<Item = (PathBuf, u64, SystemTime)> {
     fs::read_dir(dir)
-        .ok()?
+        .into_iter()
+        .flatten()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_name().to_str().is_some_and(is_output_name))
         .filter_map(|entry| {
-            let meta = entry.metadata().ok().filter(fs::Metadata::is_file)?;
-            Some((meta.modified().ok()?, entry.path()))
+            let path = entry.path();
+            let meta = fs::metadata(&path).ok().filter(fs::Metadata::is_file)?;
+            Some((path, meta.len(), meta.modified().ok()?))
         })
-        .filter(|(modified, _)| since.is_none_or(|since| *modified >= since))
-        .max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
-        .map(|(_, path)| path)
+}
+
+/// The DataCollection output file in `dir` written to last. With `existing`,
+/// files that were already there then and have not been written to since are
+/// skipped: they belong to earlier sessions, so `None` until the DLL writes.
+pub fn newest_output(dir: &Path, existing: Option<&OutputSnapshot>) -> Option<PathBuf> {
+    output_files(dir)
+        .filter(|(path, len, modified)| {
+            existing.is_none_or(|snapshot| !snapshot.unchanged(path, *len, *modified))
+        })
+        .max_by(|a, b| a.2.cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
+        .map(|(path, ..)| path)
 }
 
 /// The game version from the Paradox launcher's `launcher-settings.json`
@@ -282,6 +325,7 @@ impl Drop for GameWatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn reads_steam_library_folders() {
@@ -379,10 +423,18 @@ mod tests {
         set_age("console_history.txt", 0);
 
         assert_eq!(newest_output(&dir, None), Some(newer.clone()));
-        let since = SystemTime::now() - Duration::from_secs(150);
-        assert_eq!(newest_output(&dir, Some(since)), Some(newer));
-        let since = SystemTime::now() - Duration::from_secs(50);
-        assert_eq!(newest_output(&dir, Some(since)), None);
+
+        // Files that were there before a session started are skipped until
+        // they are written to; a new file counts at once.
+        let existing = OutputSnapshot::take(&dir);
+        assert_eq!(existing.len(), 3);
+        assert_eq!(newest_output(&dir, Some(&existing)), None);
+        let mut file = fs::File::options().append(true).open(&older).unwrap();
+        writeln!(file, "more").unwrap();
+        drop(file);
+        assert_eq!(newest_output(&dir, Some(&existing)), Some(older.clone()));
+        let session = set_age("output_2026-12-09_18-00-00.txt", 0);
+        assert_eq!(newest_output(&dir, Some(&existing)), Some(session));
         assert!(older.is_file());
         let _ = fs::remove_dir_all(&dir);
     }
