@@ -64,9 +64,9 @@ impl Drop for RemoteAlloc<'_> {
     }
 }
 
-fn wide_eq_ignore_case(wide: &[u16], s: &str) -> bool {
+fn from_wide(wide: &[u16]) -> String {
     let len = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
-    String::from_utf16_lossy(&wide[..len]).eq_ignore_ascii_case(s)
+    String::from_utf16_lossy(&wide[..len])
 }
 
 fn io_err(context: &'static str) -> impl FnOnce(io::Error) -> InjectError {
@@ -102,7 +102,7 @@ pub fn find_process(name: &str) -> Option<u32> {
         };
         let mut ok = Process32FirstW(snapshot.0, &mut entry);
         while ok != 0 {
-            if wide_eq_ignore_case(&entry.szExeFile, name) {
+            if from_wide(&entry.szExeFile).eq_ignore_ascii_case(name) {
                 return Some(entry.th32ProcessID);
             }
             ok = Process32NextW(snapshot.0, &mut entry);
@@ -111,8 +111,8 @@ pub fn find_process(name: &str) -> Option<u32> {
     }
 }
 
-/// Whether a module with this file name is loaded in `pid`.
-pub fn is_module_loaded(pid: u32, module_file_name: &str) -> io::Result<bool> {
+/// Whether a module whose file name satisfies `matches` is loaded in `pid`.
+pub fn is_module_loaded(pid: u32, matches: impl Fn(&str) -> bool) -> io::Result<bool> {
     // SAFETY: plain Toolhelp32 enumeration with correctly sized structs.
     unsafe {
         // The snapshot can fail spuriously with ERROR_BAD_LENGTH while the target loads modules.
@@ -136,7 +136,7 @@ pub fn is_module_loaded(pid: u32, module_file_name: &str) -> io::Result<bool> {
         };
         let mut ok = Module32FirstW(snapshot.0, &mut entry);
         while ok != 0 {
-            if wide_eq_ignore_case(&entry.szModule, module_file_name) {
+            if matches(&from_wide(&entry.szModule)) {
                 return Ok(true);
             }
             ok = Module32NextW(snapshot.0, &mut entry);
@@ -237,7 +237,9 @@ pub fn inject_library(pid: u32, dll_path: &Path) -> Result<(), InjectError> {
         }
         // The exit code is only the low 32 bits of the returned HMODULE, so zero is
         // ambiguous: confirm against the module list before reporting failure.
-        if exit_code == 0 && !is_module_loaded(pid, &file_name).unwrap_or(false) {
+        if exit_code == 0
+            && !is_module_loaded(pid, |name| name.eq_ignore_ascii_case(&file_name)).unwrap_or(false)
+        {
             return Err(InjectError::LoadLibraryFailed);
         }
         log::info!("LoadLibraryW returned module handle 0x{exit_code:X} (low 32 bits)");

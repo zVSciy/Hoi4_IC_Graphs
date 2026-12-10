@@ -1,0 +1,23 @@
+[package]
+name = "datacollection"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "The DLL that records industrial capacity from inside Hearts of Iron IV"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hoi4-offsets = { path = "../hoi4-offsets" }
+minhook = "0.9"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }

@@ -20,7 +20,9 @@ A map of the code for contributors. Each module also starts with a doc comment
 ```
 
 1. **Collect (Windows only).** `inject` finds `hoi4.exe`, picks the DataCollection DLL made for
-   the running game version and loads it into the game with `LoadLibraryW`. The DLL appends lines
+   the running game version, or the automatic one if there is none, and loads it into the game with
+   `LoadLibraryW`. The automatic DLL works out the game's addresses itself; `inject` checks on disk
+   that this succeeds before it touches the game. The DLL appends lines
    like `DLL: 12:00, 1 January, 1936 GER MIL 12 34.50` (time, date, tag, metric, units, IC) to a
    new `output_<date>_<time>.txt` in the game folder each session; `game::newest_output` finds the
    current one, skipping files an `OutputSnapshot` taken before injection shows were already there
@@ -57,6 +59,16 @@ A map of the code for contributors. Each module also starts with a doc comment
 | `ui` | GPUI front end: `state` (the `AppState` model and its background work), `shell` (title bar, sidebar, status bar, log drawer, toasts), `pages/*` (one view per page), `chart` (canvas-painted charts), `widgets`, `text_input`, `theme`, `icons`, `anim` (tweens and easing), `axis` (tick layout), `capture` (PNG export), `dialogs`. |
 | `update` | Release check against the GitHub API (release builds only, notice only). |
 
+Two more crates are in the same workspace:
+
+| Crate | Responsibility |
+| --- | --- |
+| `crates/hoi4-offsets` | Finds the functions and struct offsets DataCollection needs in any `hoi4.exe`. Used by the DLL and by `inject`. |
+| `crates/datacollection` | The automatic DataCollection DLL. Built separately with `tools/build-datacollection.ps1`; the result is committed. |
+
+How they work and what to do when a game update breaks them is described in
+[DATACOLLECTION_UPDATE.md](DATACOLLECTION_UPDATE.md).
+
 ## Build script
 
 [`build.rs`](../build.rs):
@@ -77,7 +89,7 @@ The analyzer targets Windows only. Direct Win32 calls are kept in a few places, 
 
 ## Conventions
 
-- `cargo fmt` formatting, `cargo clippy --all-targets -- -D warnings` clean.
+- `cargo fmt` formatting, `cargo clippy --workspace --all-targets -- -D warnings` clean.
 - Unit tests live next to the code (`#[cfg(test)] mod tests`).
 - No panics on user data: malformed lines are counted and skipped, unreadable files produce a
   message in the UI.

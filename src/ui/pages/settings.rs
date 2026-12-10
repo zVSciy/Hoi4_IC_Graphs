@@ -313,7 +313,7 @@ impl SettingsPage {
                         .font_family(theme::MONO)
                         .text_size(px(13.))
                         .text_color(theme::text())
-                        .child(entry.version.clone()),
+                        .child(inject::version_label(&entry.version).to_owned()),
                 )
                 .child(widgets::badge(entry.source.label(), theme::text_muted()))
                 .when(in_use, |this| {
@@ -433,15 +433,20 @@ impl SettingsPage {
 
         section(Icon::Code, "DataCollection DLLs")
             .child(hint(
-                "When a new HOI4 version comes out, add the matching DataCollection DLL here; \
-                 no new app build is needed.",
+                "Automatic finds its way around new HOI4 versions by itself. If it ever \
+                 cannot, add a DLL made for that version here; no new app build is needed.",
             ))
             .when_some(running, |this, version| {
                 this.child(match &matched {
-                    Some(dll) => div()
-                        .text_size(px(13.))
-                        .text_color(theme::success())
-                        .child(format!("HOI4 {version} uses DataCollection {dll}.")),
+                    Some(dll) => {
+                        div()
+                            .text_size(px(13.))
+                            .text_color(theme::success())
+                            .child(format!(
+                                "HOI4 {version} uses DataCollection: {}.",
+                                inject::version_label(dll)
+                            ))
+                    }
                     None => div()
                         .text_size(px(13.))
                         .text_color(theme::danger())

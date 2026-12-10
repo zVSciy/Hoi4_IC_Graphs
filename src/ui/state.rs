@@ -385,11 +385,27 @@ impl AppState {
         self.versions.get(self.version).cloned()
     }
 
+    /// The HOI4 version to store with a game: the selected one, or with the
+    /// automatic DLL the one that is running or installed.
+    fn recorded_version(&self) -> String {
+        match self.current_version() {
+            Some(version) if version != inject::AUTO => version,
+            _ => self
+                .automation
+                .game
+                .as_ref()
+                .and_then(|g| g.version.clone())
+                .or_else(|| game::version(&self.game_dir()?))
+                .map(|v| inject::short_version(&v))
+                .unwrap_or_default(),
+        }
+    }
+
     fn library_sink(&self) -> Option<LibrarySink> {
         let library = self.library.as_ref().filter(|_| self.settings.auto_save)?;
         Some(LibrarySink {
             database: library.path().to_path_buf(),
-            version: self.current_version().unwrap_or_default(),
+            version: self.recorded_version(),
             every: Duration::from_secs(u64::from(self.settings.live_save_every_secs.max(5))),
         })
     }
@@ -619,7 +635,10 @@ impl AppState {
         };
         self.injecting = true;
         self.set_status(match kind {
-            DllKind::DataCollection => format!("Starting data collection ({version})…"),
+            DllKind::DataCollection => format!(
+                "Starting data collection ({})…",
+                inject::version_label(&version)
+            ),
             DllKind::AdminMenu => "Attaching the admin menu…".to_owned(),
         });
         cx.notify();
@@ -691,11 +710,8 @@ impl AppState {
             .version
             .clone()
             .unwrap_or_else(|| "(unknown version)".into());
-        let dll = game
-            .version
-            .as_deref()
-            .and_then(|v| inject::match_game_version(v, &self.versions))
-            .map(str::to_owned);
+        let reported = game.version.as_deref().unwrap_or_default();
+        let dll = inject::match_game_version(reported, &self.versions).map(str::to_owned);
         if !self.names.has_game_names() {
             self.names = CountryNames::load(&game.dir);
             self.selection_gen += 1;
@@ -724,7 +740,8 @@ impl AppState {
                     String::new()
                 };
                 self.set_status(format!(
-                    "HOI4 {version} detected (DataCollection {dll}).{next}"
+                    "HOI4 {version} detected (DataCollection: {}).{next}",
+                    inject::version_label(dll)
                 ));
                 self.toast(ToastKind::Info, format!("HOI4 {version} detected."), cx);
             }
@@ -1130,7 +1147,7 @@ impl AppState {
         }
         let db = library.path().to_path_buf();
         let path = path.to_path_buf();
-        let version = self.current_version().unwrap_or_default();
+        let version = self.recorded_version();
         self.files[slot].saving = true;
         self.run_bg(
             cx,
@@ -1359,7 +1376,7 @@ impl AppState {
             return self.fail("The game library is not available.", cx);
         };
         let db = library.path().to_path_buf();
-        let version = self.current_version().unwrap_or_default();
+        let version = self.recorded_version();
         self.set_status(format!("Importing {} file(s)…", paths.len()));
         cx.notify();
         self.run_bg(
@@ -1531,11 +1548,9 @@ impl AppState {
             .and_then(|v| self.versions.iter().position(|x| *x == v))
             .unwrap_or(0);
         if let Some(game) = &self.automation.game {
-            self.automation.dll = game
-                .version
-                .as_deref()
-                .and_then(|v| inject::match_game_version(v, &self.versions))
-                .map(str::to_owned);
+            let reported = game.version.as_deref().unwrap_or_default();
+            self.automation.dll =
+                inject::match_game_version(reported, &self.versions).map(str::to_owned);
             // A DLL for the running game just became available.
             if let Some(dll) = &self.automation.dll
                 && self.settings.auto_select_version

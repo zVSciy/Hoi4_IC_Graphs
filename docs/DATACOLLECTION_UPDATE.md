@@ -1,106 +1,136 @@
-# DataCollection.dll – Updating to new HoI4 versions
+# DataCollection DLL and new HOI4 versions
 
-Instructions for Claude (Claude Code) on porting `DataCollection.dll` to a new Hearts of Iron IV version.
-Last working version: **HoI4 1.20.1**.
+How the DataCollection DLL finds its way around a new Hearts of Iron IV version, and what to do
+when it can't. Written for maintainers, and for Claude Code working on this repository.
 
-> **Rule:** Don't guess. Every new offset must be derived from the new `hoi4.exe` and backed by evidence (byte pattern, location, number of matches). Without evidence, don't enter it; ask the user instead.
+Last verified against: **HOI4 1.20.2** (statically, see [Testing](#6-testing)).
 
----
+> **Rule:** Don't guess. Every offset must be derived from the new `hoi4.exe` and backed by
+> evidence (what was searched for, where it was found, how many matches agree). Without evidence,
+> don't enter it; ask the user instead. A wrong offset crashes the game or, worse, records
+> plausible but wrong numbers.
 
-## 1. What the DLL does
+## 1. Which DLL is used
 
-- It is injected into `hoi4.exe`. In `DllMain` (`DLL_PROCESS_ATTACH`), **MinHook** hooks the function `CGameStateDailyUpdate`.
-- `hk_CGameStateDailyUpdate` runs on every daily tick:
-  1. Get the date via `GetLongString(*(CGStateDate)+0x460, &out, 1)`.
-  2. Ticks whose date contains `"12:00"` are skipped, so output is written only once per day.
-  3. Country list: `*(CGStateDate) + 0x310` → `CCountry*[]`, starting at index 1 and ending at the first invalid pointer (`IsBadReadPtr`).
-  4. Compute the sums per country. The values are fixed-point numbers and are divided by 100000:
-     - **MIL**: equipment lines with `!IsNaval`
-     - **NAV**: equipment lines with `IsNaval`
-     - **CIV**: building lines
-  5. Append one line per value to `output_<YYYY-MM-DD_HH-MM-SS>.txt`:
-     `"<date> <country> <MIL|NAV|CIV> 1 <value>"`, followed by 5 empty fields (the separator is a space).
-- **The output format must not change**, because the graph tool reads it.
+| File in `DataCollection/` | Source | Works with |
+| --- | --- | --- |
+| `DataCollection_<version>.dll` | Closed, older C++ builds with fixed offsets | Exactly that game version |
+| `DataCollection_auto.dll` | [`crates/datacollection`](../crates/datacollection/) | Every version it can make sense of |
 
-## 2. Build
+`inject::match_game_version` prefers the DLL made for the running version and uses the automatic
+one for all others. **A normal game update needs no work and no new DLL.**
 
-- Toolchain: **MinGW-w64 UCRT64, g++ 14.x**, `-std=c++17`, x64, `-shared`, MinHook linked statically.
-- First check whether the repo has a build script or a CMakeLists/Makefile, and use it.
-- If the original source code is missing: `main_reconstructed.cpp` was recovered from the 1.20.1 DLL. The names are original and the logic was checked against the disassembly, but it has not been compiled yet, so compile errors are possible.
+Before the automatic DLL is injected, the app runs the same search on `hoi4.exe` on disk
+(`inject::check_game`). If something can't be found for certain, nothing is injected, the game is
+left alone and the user sees the reason.
 
-## 3. Everything that is version-dependent
+## 2. What the DLL does
 
-### 3a. Module offsets (RVA relative to `hoi4.exe`)
+1. `DllMain` calls `hoi4_offsets::resolve` on the loaded `hoi4.exe` (about 0.4 s). On failure it
+   writes the reason to the log and refuses to load; no hook is set.
+2. MinHook hooks the game's daily update.
+3. On each update it reads the date and skips the noon tick, so each day is written once.
+4. For every country it adds up the output of its production lines. Values are fixed-point numbers
+   with 5 decimals:
+   - **MIL**: equipment lines that are not ships
+   - **NAV**: equipment lines that are ships (category flags `& 0x80004003C1`)
+   - **CIV**: building lines
+5. It appends one line per value to `output_<YYYY-MM-DD_HH-MM-SS>.txt` next to `hoi4.exe`:
+   `<date> <country> <MIL|NAV|CIV> 1 <value>` followed by spaces.
 
-| Name | 1.20.1 | Kind |
-|---|---|---|
-| `CGameStateDailyUpdate_offset` | `0x1EAFE0` | function (gets hooked) |
-| `GetLongString_offset` | `0x57B3F0` | function (date → string) |
-| `CGStateDate_offset` | `0x33E3B30` | global pointer to the GameState |
-| `CountryDataBase_offset` | `0x33E5708` | global pointer to the country database |
+**The output format must not change**, because the app's parser reads it. The only intended
+difference from the older DLLs is that month names are always English; those used the game's
+language, and the parser doesn't know, for example, the German *Mär* or *Okt*.
 
-### 3b. Struct offsets
+Memory is read through `ReadProcessMemory`, so a wrong pointer gives an unreadable value instead
+of a crash.
 
-| Where | 1.20.1 | Meaning |
-|---|---|---|
-| GameState + `0x460` | date | argument for `GetLongString` |
-| GameState + `0x310` | `CCountry**` | country list |
-| `CCountry` + `0x08` | `uint32 _Tag` | index into the CountryDataBase (×32) |
-| `CCountry` + `0x18` | `char[3]` | fallback tag (e.g. `GER`) |
-| `CCountry` + `0xF68` | `CProductionStatus*` | `sizeof(CCountry) = 0xF70` (passed to `IsValidReadPtr`) |
-| `CProductionStatus` + `0x58` / `0x64` | equipment lines array / count | |
-| `CProductionStatus` + `0x70` / `0x7C` | building lines array / count | |
-| ProductionLine + `0x30` | `fixed _vSpeed` (int32, /100000) | output of the line |
-| EquipmentLine + `0x88` → + `0x408` | `uint64` flags | `IsNaval`: `flags & 0x80004003C1` |
-| CountryDataBase entry | 32 bytes | name/tag |
+## 3. How each offset is found
 
-## 4. Procedure for a new version
+[`crates/hoi4-offsets`](../crates/hoi4-offsets/) derives everything from the code in `hoi4.exe`.
+It starts from texts that Paradox leaves in release builds (profiler labels and assertions), which
+survive recompiling far better than byte patterns. Where one place is not proof enough, all places
+that use a field vote, and the winner needs at least three times as many votes as the runner-up.
 
-Required: the **old** `hoi4.exe` (1.20.1, as reference) and the **new** `hoi4.exe`. If either is missing, ask the user for it. Don't commit the exe files to the repo (`.gitignore`).
+| What | 1.20.1 | 1.20.2 | Anchor | Evidence in 1.20.2 |
+| --- | --- | --- | --- | --- |
+| Daily update (function) | `0x1EAFE0` | `0x1EB200` | `gamestate.daily` | Used by exactly 1 function |
+| GameState (global pointer) | `0x33E3B30` | `0x33EE030` | Date arithmetic `date - 5000·8760` | 93 votes to 2 |
+| GameState → date | `0x460`¹ | `0x468` | Same places | 93 votes to 2 |
+| GameState → countries | `0x310` | `0x310` | `OutCountries[ i ]->GetCountryTag().GetIndex() == i` | Arguments of that function's only caller |
+| GameState → country tags | not used | `0x358` | Same call | Confirmed by the game's own tag lookup |
+| Production status → equipment lines | `0x58` | `0x58` | `production.daily_serial` | First of two neighbouring arrays |
+| Production status → building lines | `0x70` | `0x70` | Same function | Second of the two arrays |
+| Country → production status | `0xF68` | `0xF68` | All users of the equipment lines | 35 votes to 2; building lines agree, 16 to 9 |
+| Line → output | `0x30`, 4 bytes | `0x30`, **8 bytes** | `vSpeed >= 0_fixed` | 3 of 3 uses agree |
+| Line → equipment | `0x88` | `0x88` | Checks against the ship flags `0x80004003C1` | Votes of the code in front of those checks |
+| Equipment → category flags | `0x408` | **`0x410`** | Same checks | Getter and direct checks agree |
 
-### Step 1: Find function offsets by signature
-Write a Python script at `tools/find_offsets.py` for this (`pefile` + `capstone`):
-1. In the old exe, disassemble the first ~48 bytes of each function starting at the old offset.
-2. Build a pattern from that and wildcard every relative part: rel32 of `call`/`jmp`/`jcc`, RIP-relative displacements, absolute addresses.
-3. Search for the pattern in the `.text` section of the new exe.
-   - **Exactly 1 match:** that's the new offset.
-   - **0 or >1 matches:** shorten or lengthen the pattern, or go through callers or string references.
-4. Print the result with the pattern, match count and address.
+¹ The argument the older DLLs passed to the game's date formatter. The automatic DLL reads the
+date value itself.
 
-### Step 2: Find global pointers (`CGStateDate`, `CountryDataBase`)
-These live in `.data`, so they are not functions.
-1. In the old exe, find a function that references the address via a RIP-relative `mov`/`lea`.
-2. Find that function in the new exe by signature (as in step 1).
-3. Read the displacement at the same instruction and compute the new RVA from it.
-4. Cross-check with at least 2 independent reference sites.
+The last two changes show why struct offsets are derived as well: with 1.20.1's `0x408`, the DLL
+would still have run on 1.20.2 but mixed up MIL and NAV.
 
-### Step 3: Check struct offsets
-Only partly possible statically. In the new `CGameStateDailyUpdate`, or in functions that process production lines, check whether the same field offsets (`0x310`, `0xF68`, `0x58`, `0x30` …) still appear. Document the location of any changes.
-Whatever can't be resolved statically has to be verified at runtime via debug mode (section 5).
+To see the result for any `hoi4.exe`, without starting the game:
 
-### Step 4: Update & build
-- Update the offsets in the source. Optionally also create an `offsets_<version>.h` per version.
-- Build the DLL and sanity-check its exports and size.
-- Extend the tables in section 3 of this file for the new version (add a column, keep the old ones).
+```powershell
+cargo run --release -p hoi4-offsets --example find_offsets -- "C:\path\to\hoi4.exe"
+```
 
-### Step 5: Commit
-One commit per version, e.g. `DataCollection: offsets for HoI4 1.xx.x`. Don't push until the user has tested it.
+## 4. When a new version is refused
 
-## 5. Testing (done by the user; Claude can't launch HoI4)
+The app reports, for example, *Automatic data collection does not support this version of HOI4:
+could not find the daily update*. Then:
 
-For testing, set `bDebug = true`. Then print to the debug log each day: the date, the number of countries, and for 2–3 large countries (GER, SOV, USA) their tags and MIL/NAV/CIV values.
+1. Run `find_offsets` on the new exe. It names the first value that can't be established.
+2. Find out what changed, with both exes if possible: is the text gone, does another function use
+   it as well, or did the code around it change? Ask the user for an exe that is missing.
+   **Don't commit exe files.**
+3. Change that search in [`resolve.rs`](../crates/hoi4-offsets/src/resolve.rs). Look for another
+   anchor instead of lowering the number of votes required, and never enter a fixed offset.
+4. Check that older exes you have still give the same result.
+5. Cover the new pattern in [`tests/synthetic.rs`](../crates/hoi4-offsets/tests/synthetic.rs),
+   which builds small fake exes, and add a column to the table above.
+6. Build the DLL (next section).
 
-Checklist for the user:
-- [ ] Game starts, no crash while loading or on the first daily tick
-- [ ] Debug console shows plausible dates (e.g. `1936.1.2`) and country tags
-- [ ] MIL/NAV/CIV for GER roughly match the in-game production window
-- [ ] `output_*.txt` has one line per country, type and day (no duplicates)
-- [ ] Graph tool reads the file without errors
+If the numbers are wrong although nothing was refused, the *meaning* of a field has changed. This
+can't be detected automatically; compare with the game as described under
+[Testing](#6-testing).
 
-If values are nonsensical (0, huge, garbage tags): the struct offsets have changed, so go back to step 3.
+## 5. Building the DLL
 
-## 6. Optional improvement: runtime pattern scanning
+After any change to `crates/datacollection` or `crates/hoi4-offsets`:
 
-Instead of fixed offsets, the DLL finds the functions and globals itself at startup by scanning `hoi4.exe` in memory for the patterns from steps 1/2. If a pattern isn't found uniquely, don't set the hook and write an error to the log instead of crashing. This lets small patches work without a rebuild. Struct offsets still have to be maintained manually.
+```powershell
+cargo test -p hoi4-offsets -p datacollection
+tools\build-datacollection.ps1
+```
 
-Only implement this if the user explicitly asks for it.
+The script replaces `DataCollection\DataCollection_auto.dll`, which is committed like the other
+DLLs, so building the app doesn't build it. Don't skip this step: the app checks the game with the
+current `hoi4-offsets`, and an outdated DLL could decide differently.
+
+One more test runs against a real exe. It maps the file without running it, searches it in memory,
+and sets and removes the hook:
+
+```powershell
+$env:HOI4_EXE = "C:\path\to\hoi4.exe"
+cargo test -p datacollection -- --include-ignored
+```
+
+Commit code and DLL together, and don't push until the user has tested it.
+
+## 6. Testing
+
+Only a real game shows that the numbers are right, and Claude can't launch HOI4. The DLL writes a
+log for each session to `%LOCALAPPDATA%\HOI4_Analyzer\datacollection.log`. It contains the offsets
+found, the path of the output file, the values of GER, SOV and USA for the first three days, and
+any failure.
+
+- [ ] The game starts, with no crash while loading or on the first day
+- [ ] The log shows the right date and plausible values
+- [ ] MIL, NAV and CIV for one country roughly match its production window
+- [ ] A country that is building ships has NAV above 0, and its MIL doesn't include them
+- [ ] `output_*.txt` has one line per country, type and day
+- [ ] The Live page shows the game

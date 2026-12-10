@@ -19,8 +19,8 @@ up from the bottom.
 
 <Src file="src/ui/mod.rs" line={27}>ui::run</Src> starts the GPUI application with the built-in icon set
 (<Src file="src/ui/icons.rs">icons.rs</Src>), binds the text-field shortcuts, creates the shared
-<Src file="src/ui/state.rs" line={212}>AppState</Src> and opens the window with the
-<Src file="src/ui/shell.rs" line={36}>Shell</Src> as its root view. Files passed on the command line or through
+<Src file="src/ui/state.rs" line={214}>AppState</Src> and opens the window with the
+<Src file="src/ui/shell.rs" line={39}>Shell</Src> as its root view. Files passed on the command line or through
 "Open with…" are preloaded as Data File 1 and 2.
 
 ## State and pages
@@ -41,16 +41,16 @@ ready" or "show this toast", are sent as an <Src file="src/ui/state.rs" line={79
 
 A few `AppState` methods carry most of the behaviour:
 
-- <Src file="src/ui/state.rs" line={429}>tick</Src> runs every 200 ms and drains the game watcher, the live monitor and
-  the log; <Src file="src/ui/state.rs" line={627}>on_game_started</Src> picks the DLL version, schedules injection after
+- <Src file="src/ui/state.rs" line={475}>tick</Src> runs every 200 ms and drains the game watcher, the live monitor and
+  the log; <Src file="src/ui/state.rs" line={708}>on_game_started</Src> picks the DLL version, schedules injection after
   the configured delay and starts live monitoring.
-- <Src file="src/ui/state.rs" line={948}>generate</Src> builds a graph for the selected countries or groups from one or
+- <Src file="src/ui/state.rs" line={1069}>generate</Src> builds a graph for the selected countries or groups from one or
   both data files and opens it on the Charts page.
-- <Src file="src/ui/state.rs" line={1277}>compare_library</Src> does the same for any number of saved games, optionally
+- <Src file="src/ui/state.rs" line={1429}>compare_library</Src> does the same for any number of saved games, optionally
   aligned by days since start.
 
 <Note title="Keeping the UI responsive">
-Parsing, saving and file dialogs never run on the UI thread. <Src file="src/ui/state.rs" line={410}>run_bg</Src> runs
+Parsing, saving and file dialogs never run on the UI thread. <Src file="src/ui/state.rs" line={456}>run_bg</Src> runs
 the work on GPUI's background executor and applies the result to `AppState` when it finishes.
 </Note>
 

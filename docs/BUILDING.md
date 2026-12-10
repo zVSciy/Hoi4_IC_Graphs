@@ -65,9 +65,9 @@ cargo run
 CI runs these on every push and pull request; run them locally first:
 
 ```powershell
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
 ```
 
 Two extra tools for performance work:
@@ -91,9 +91,10 @@ cargo run --release --example parse_file -- path\to\output.txt     # load timing
 | `HOI4_ANALYZER_SETTINGS` | run time | Path of the settings file to use instead of the default one. |
 | `HOI4_ANALYZER_LIBRARY` | run time | Path of the game library database to use instead of the default one. |
 
-Adding support for a new HOI4 version needs no code change: put the new
-`DataCollection_<version>.dll` into `DataCollection\` and rebuild. The version is read from the
-file name.
+New HOI4 versions are covered by `DataCollection_auto.dll`, which is built from
+`crates\datacollection` with `tools\build-datacollection.ps1` and committed. Rebuild it after
+changing that crate or `crates\hoi4-offsets`; see
+[DATACOLLECTION_UPDATE.md](DATACOLLECTION_UPDATE.md).
 
 ## 6. Packaging like the release workflow
 

@@ -18,7 +18,7 @@ The <Src file="build.rs">build script</Src> does two things before the crate com
 1. **Embeds the DLLs.** <Src file="build.rs" line={44}>embed_dlls</Src> reads every DLL in `DataCollection/` (and
    `AdminMenu/` with the `admin-menu` feature), compresses it with zstd and generates the table that
    [`inject::embedded`](../inject/) includes. The compression level comes from
-   <Src file="build.rs" line={110}>zstd_level</Src> and can be set with `HOI4_DLL_ZSTD_LEVEL`.
+   <Src file="build.rs" line={116}>zstd_level</Src> and can be set with `HOI4_DLL_ZSTD_LEVEL`.
 2. **Embeds the icon and version info** into the Windows executable (`winresource`).
 
 ## Cargo features
@@ -31,7 +31,7 @@ The <Src file="build.rs">build script</Src> does two things before the crate com
 ## CI
 
 <Src file=".github/workflows/ci.yml">ci.yml</Src> runs on every push to `main` and every pull request, on Windows:
-`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. The release workflow calls the same
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`. The release workflow calls the same
 workflow first, so nothing is released that fails these checks.
 
 ## Releases

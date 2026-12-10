@@ -1,0 +1,15 @@
+[package]
+name = "hoi4-offsets"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Finds what DataCollection needs to know about hoi4.exe by scanning its code"
+license = "MIT"
+publish = false
+
+[dependencies]
+iced-x86 = { version = "1.21", default-features = false, features = ["std", "decoder", "instr_info"] }
+memchr = "2.7"
+
+[dev-dependencies]
+iced-x86 = { version = "1.21", default-features = false, features = ["std", "decoder", "encoder", "block_encoder", "instr_info"] }

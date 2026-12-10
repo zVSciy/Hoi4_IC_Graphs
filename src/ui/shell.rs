@@ -20,7 +20,10 @@ use super::{
     theme,
     widgets::{self, Dropdown, DropdownSelected, button},
 };
-use crate::{inject::DllKind, logging};
+use crate::{
+    inject::{self, DllKind},
+    logging,
+};
 
 const NAV_ITEM: f32 = 40.;
 const NAV_GAP: f32 = 4.;
@@ -342,7 +345,11 @@ impl Shell {
     /// Game status, DLL version and the data collection button.
     fn game_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let state = self.state.read(cx);
-        let options: Vec<SharedString> = state.versions.iter().map(|v| v.clone().into()).collect();
+        let options: Vec<SharedString> = state
+            .versions
+            .iter()
+            .map(|v| inject::version_label(v).to_owned().into())
+            .collect();
         let selected = (!options.is_empty()).then_some(state.version);
         self.version
             .update(cx, |d, cx| d.set(options, selected, cx));

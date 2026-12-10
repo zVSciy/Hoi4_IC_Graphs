@@ -39,7 +39,7 @@ Download `HOI4_Analyzer-<version>-windows-x64.zip` from the
 run `HOI4_Analyzer.exe`. No installation is needed.
 
 - **System:** Windows 10 or 11, 64-bit
-- **Game:** Hearts of Iron IV, any version with a matching DataCollection DLL
+- **Game:** Hearts of Iron IV 1.16.4 or newer. New game versions normally work without an update
 
 <details>
 <summary><b>Verifying a download</b></summary>
@@ -68,8 +68,9 @@ Get-FileHash .\HOI4_Analyzer-<version>-windows-x64.zip -Algorithm SHA256
    **Factions**, or open **Rankings** and the **Library** from the sidebar.
 
 > [!IMPORTANT]
-> **New HOI4 version?** Add the matching DataCollection DLL in
-> **Settings → DataCollection DLLs → Add DLL…**. No new app download is needed.
+> **New HOI4 version?** Normally there is nothing to do: the analyzer finds what it needs in the
+> game itself. If an update changes too much, it says so and leaves the game alone instead of
+> recording wrong numbers.
 
 Everything else is explained in the **[user guide](docs/USER_GUIDE.md)**.
 
@@ -157,8 +158,9 @@ Bug reports, ideas and pull requests are welcome.
 ## License
 
 The source code is released under the [MIT License](LICENSE). The prebuilt DataCollection DLLs in
-[`DataCollection/`](DataCollection/) ship with the app so it can record data; their source code is
-not part of this repository.
+[`DataCollection/`](DataCollection/) ship with the app so it can record data. The automatic one is
+built from [`crates/datacollection`](crates/datacollection/); the source code of the older DLLs for
+single game versions is not part of this repository.
 
 ---
 

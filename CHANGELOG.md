@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format is based on
   contributing guide, security policy) and CI for every push and pull request.
 - Project website (`site/`, published to GitHub Pages): a tour of the source code and an
   interactive 2D / 3D graph of the code base, in GitHub's dark colours.
+- Automatic DataCollection DLL for every HOI4 version without a DLL of its own, including 1.20.2.
+  It finds what it needs in the running game, so game updates normally no longer need a new DLL.
+  If it can't make sense of a version, the game is left alone and the app shows the reason.
 - **Latest** button on Data File 1 loads the newest DataCollection output file from the HOI4
   folder. The **Browse** dialog preselects it.
 

@@ -5,6 +5,9 @@
 /graphify-out/
 .claude/
 
+# The game's files are never part of the project
+hoi4*.exe
+
 # Editors / OS
 .vscode/
 .idea/

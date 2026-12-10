@@ -1,3 +1,6 @@
+[workspace]
+members = ["crates/hoi4-offsets", "crates/datacollection"]
+
 [package]
 name = "hoi4_analyzer"
 version = "3.1.0"
@@ -32,6 +35,7 @@ admin-menu = ["embed-dlls"]
 # Zed's GPU UI framework. The Windows manifest is embedded by build.rs
 # (together with the icon), so gpui's own resource file is left out.
 gpui = { version = "0.2.2", default-features = false }
+hoi4-offsets = { path = "crates/hoi4-offsets" }
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 log = "0.4"
 memchr = "2.7"
@@ -83,6 +87,18 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The DataCollection DLL. Unlike the app it must not abort on a panic: that
+# would take the game down with it.
+[profile.datacollection]
+inherits = "release"
+panic = "unwind"
+
+# Scanning the game's code is far too slow without optimizations.
+[profile.dev.package.hoi4-offsets]
+opt-level = 3
+[profile.dev.package.iced-x86]
+opt-level = 3
 
 # Keep the DLL compression in build.rs fast during development.
 [profile.dev.build-override]

@@ -7,6 +7,10 @@
 //! 2. a `DataCollection/` (or `AdminMenu/`) folder next to the executable,
 //! 3. zstd-compressed copies embedded at build time, extracted on demand to the
 //!    local cache directory.
+//!
+//! Besides the DLLs made for one game version there is [`AUTO`]
+//! (`crates/datacollection`), which finds what it needs in the running game
+//! itself. It is used for every version without a DLL of its own.
 
 mod embedded;
 #[cfg(windows)]
@@ -18,6 +22,19 @@ use std::{
 };
 
 pub const PROCESS_NAME: &str = "hoi4.exe";
+
+/// The "version" of the DataCollection DLL that works for any game version it
+/// can make sense of.
+pub const AUTO: &str = "auto";
+
+/// `version` as shown to the user.
+pub fn version_label(version: &str) -> &str {
+    if version == AUTO {
+        "Automatic"
+    } else {
+        version
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DllKind {
@@ -63,6 +80,8 @@ pub enum InjectError {
         source: io::Error,
     },
     LoadLibraryFailed,
+    /// The automatic DLL does not understand this version of the game.
+    GameNotUnderstood(String),
     Unsupported,
 }
 
@@ -77,6 +96,11 @@ impl fmt::Display for InjectError {
             Self::LoadLibraryFailed => {
                 write!(f, "DLL injection failed (LoadLibrary returned NULL).")
             }
+            Self::GameNotUnderstood(reason) => write!(
+                f,
+                "Automatic data collection does not support this version of HOI4: {reason}. \
+                 The game was not changed. Add a DataCollection DLL for this version in Settings."
+            ),
             Self::Unsupported => write!(f, "DLL injection is only supported on Windows."),
         }
     }
@@ -112,7 +136,8 @@ pub struct DllEntry {
     pub source: DllSource,
 }
 
-/// Every DataCollection version, newest first, with the copy that would be used.
+/// Every DataCollection version with the copy that would be used: [`AUTO`]
+/// first, then newest first.
 pub fn catalog(kind: DllKind) -> Vec<DllEntry> {
     let mut entries: Vec<DllEntry> = Vec::new();
     let mut add = |version: String, source: DllSource| {
@@ -131,11 +156,11 @@ pub fn catalog(kind: DllKind) -> Vec<DllEntry> {
     for version in embedded::versions(kind) {
         add(version.to_owned(), DllSource::BuiltIn);
     }
-    entries.sort_by_cached_key(|e| std::cmp::Reverse(version_key(&e.version)));
+    entries.sort_by_cached_key(|e| std::cmp::Reverse((e.version == AUTO, version_key(&e.version))));
     entries
 }
 
-/// All game versions with a DataCollection DLL, newest first.
+/// All versions in [`catalog`] order.
 pub fn available_versions() -> Vec<String> {
     let versions: Vec<String> = catalog(DllKind::DataCollection)
         .into_iter()
@@ -159,8 +184,14 @@ pub fn user_dir(kind: DllKind) -> PathBuf {
 /// `1.19.5.0`). Trailing zero components are ignored, so `1.18.1` matches a
 /// `1.18.1.0` DLL; a DLL for a hotfix of that exact version (`1.19.0` ->
 /// `1.19.0.1`) is used only if it is the only one. Never guesses across
-/// versions: a DLL built for another version can crash the game.
+/// versions: a DLL built for another version can crash the game. Versions
+/// without a DLL of their own get [`AUTO`], which checks the game first.
 pub fn match_game_version<'a>(game_version: &str, versions: &'a [String]) -> Option<&'a str> {
+    made_for(game_version, versions)
+        .or_else(|| versions.iter().find(|v| *v == AUTO).map(String::as_str))
+}
+
+fn made_for<'a>(game_version: &str, versions: &'a [String]) -> Option<&'a str> {
     let wanted = trimmed_key(game_version);
     if wanted.is_empty() {
         return None;
@@ -177,6 +208,15 @@ pub fn match_game_version<'a>(game_version: &str, versions: &'a [String]) -> Opt
         (Some(only), None) => Some(only),
         _ => None,
     }
+}
+
+/// `1.20.2.0` as DLLs and the library write it: `1.20.2`.
+pub fn short_version(version: &str) -> String {
+    let mut key = trimmed_key(version);
+    if key.len() == 2 {
+        key.push(0);
+    }
+    key.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
 }
 
 fn trimmed_key(version: &str) -> Vec<u32> {
@@ -273,9 +313,11 @@ pub fn inject(kind: DllKind, version: &str) -> Result<&'static str, InjectError>
         let pid = win::find_process(PROCESS_NAME).ok_or(InjectError::ProcessNotFound)?;
         log::info!("Found {PROCESS_NAME} with PID {pid}");
 
-        match win::is_module_loaded(pid, &file_name) {
+        // Any version counts: two of them would record everything twice.
+        let prefix = format!("{}_", kind.dir_name());
+        match win::is_module_loaded(pid, |name| starts_with_ignore_case(name, &prefix)) {
             Ok(true) => {
-                log::info!("{file_name} is already loaded, skipping injection");
+                log::info!("A {prefix}*.dll is already loaded, skipping injection");
                 return Ok(kind.already_loaded_message());
             }
             Ok(false) => {}
@@ -284,6 +326,11 @@ pub fn inject(kind: DllKind, version: &str) -> Result<&'static str, InjectError>
 
         let path = resolve_dll(kind, version)?;
         log::info!("Using DLL at {}", path.display());
+        if kind == DllKind::DataCollection && version == AUTO {
+            // The DLL makes the same check, but can only refuse to load. Doing
+            // it here first leaves the game alone and gives the reason.
+            check_game(pid)?;
+        }
         win::inject_library(pid, &path)?;
         log::info!("{file_name} injected successfully");
         Ok(kind.success_message())
@@ -293,6 +340,21 @@ pub fn inject(kind: DllKind, version: &str) -> Result<&'static str, InjectError>
         let _ = file_name;
         Err(InjectError::Unsupported)
     }
+}
+
+/// Whether [`AUTO`] finds everything it needs in the game running as `pid`.
+#[cfg(windows)]
+fn check_game(pid: u32) -> Result<(), InjectError> {
+    let exe = win::process_image_path(pid).ok_or(InjectError::ProcessNotFound)?;
+    let offsets = hoi4_offsets::resolve_file(&exe).map_err(InjectError::GameNotUnderstood)?;
+    log::info!("{} is supported: {offsets:x?}", exe.display());
+    Ok(())
+}
+
+#[cfg(windows)]
+fn starts_with_ignore_case(name: &str, prefix: &str) -> bool {
+    name.get(..prefix.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
 }
 
 /// Finds the DLL on disk or extracts the embedded copy.
@@ -357,7 +419,8 @@ fn disk_versions(dir: &Path, kind: DllKind) -> Vec<(String, PathBuf)> {
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
             let version = name.strip_prefix(&prefix)?.strip_suffix(".dll")?;
-            (version_key(version).len() >= 2).then(|| (version.to_owned(), entry.path()))
+            (version == AUTO || version_key(version).len() >= 2)
+                .then(|| (version.to_owned(), entry.path()))
         })
         .collect()
 }
@@ -391,6 +454,25 @@ mod tests {
         assert_eq!(m("1.19.5.0"), None, "never use another version's DLL");
         assert_eq!(m("1.16.1"), None, "1.16.1 is not 1.16.10");
         assert_eq!(m(""), None);
+
+        // With the automatic DLL every other version is covered as well.
+        let mut versions = versions;
+        versions.insert(0, AUTO.to_owned());
+        let m = |game: &str| match_game_version(game, &versions);
+        assert_eq!(m("1.19.4.0"), Some("1.19.4"), "its own DLL comes first");
+        assert_eq!(m("1.19.5.0"), Some(AUTO));
+        assert_eq!(m(""), Some(AUTO), "version unknown");
+    }
+
+    #[test]
+    #[cfg(feature = "embed-dlls")]
+    fn automatic_dll_is_embedded_and_listed_first() {
+        let catalog = catalog(DllKind::DataCollection);
+        assert_eq!(catalog[0].version, AUTO);
+        assert!(catalog.len() > 1);
+        let dll = embedded::find(DllKind::DataCollection, AUTO).unwrap();
+        let bytes = zstd::bulk::decompress(dll.data, dll.size as usize).unwrap();
+        assert!(check_x64_dll(&bytes).is_ok());
     }
 
     #[test]
@@ -416,6 +498,10 @@ mod tests {
 
     #[test]
     fn versions_sort_numerically() {
+        assert_eq!(short_version("1.20.2.0"), "1.20.2");
+        assert_eq!(short_version("v1.20.0.0"), "1.20.0");
+        assert_eq!(short_version("1.17.4.1"), "1.17.4.1");
+        assert_eq!(short_version(""), "");
         let mut v = vec!["1.16.9", "1.16.10", "1.17.4.1", "1.17.4", "1.9"];
         v.sort_by_key(|s| std::cmp::Reverse(version_key(s)));
         assert_eq!(v, ["1.17.4.1", "1.17.4", "1.16.10", "1.16.9", "1.9"]);

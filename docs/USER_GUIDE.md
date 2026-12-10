@@ -33,24 +33,24 @@ card. The status bar at the bottom shows the latest message; **Log** opens the f
 That's it. The analyzer:
 
 - notices the game and reads its version,
-- picks the matching DataCollection DLL,
+- picks the DataCollection DLL for it,
 - starts data collection once the game has loaded (30 seconds by default),
 - switches to the **Live** page,
 - saves the game in the **Library** while you play, so nothing is lost when you close the game.
 
 Every step can be switched off or adjusted in [Settings](#9-settings). The **HOI4 integration** card
-in the sidebar always shows whether HOI4 is running and whether a DLL exists for its version.
+in the sidebar always shows whether HOI4 is running and which DLL is used for its version.
 
 > [!IMPORTANT]
-> **New HOI4 version?** If the analyzer says there is no DataCollection DLL for your game version,
-> get the DLL for that version and add it in **Settings → DataCollection DLLs → Add DLL…**.
-> No new app download is needed. For safety, automatic collection only starts with a DLL made for
-> your exact game version.
+> **New HOI4 version?** Normally there is nothing to do. Versions without a DLL of their own use
+> the **Automatic** one, which finds what it needs in the game itself. If it can't make sense of a
+> new version, the analyzer tells you and doesn't touch the game. You then need a newer release of
+> the analyzer, or a DLL for that version added in **Settings → DataCollection DLLs → Add DLL…**.
 
 ## 2. Starting data collection by hand
 
 1. Choose your Hearts of Iron IV version in the **DLL** list of the sidebar's **HOI4 integration**
-   card.
+   card, or **Automatic** if it is not listed.
 2. Click **Start data collection** while the game is running.
 
 ## 3. Loading data files
@@ -210,8 +210,8 @@ long campaign. With some other file loaded as Data File 1, it follows that file 
 
 | Section | Options |
 | --- | --- |
-| **HOI4 & data collection** | Watch for the game, pick the matching DLL version, start collection automatically (and how long to wait after the game starts), open live monitoring automatically, the folder DataCollection writes its files to (only needed if it is not the game folder). |
-| **DataCollection DLLs** | All available versions and where each comes from (built in, added by you, or a `DataCollection` folder next to the app). **Add DLL…** adds the DLL for a new game version; the version is read from a file name like `DataCollection_1.19.5.dll`. Added DLLs can be removed again. |
+| **HOI4 & data collection** | Watch for the game, pick the DLL for its version, start collection automatically (and how long to wait after the game starts), open live monitoring automatically, the folder DataCollection writes its files to (only needed if it is not the game folder). |
+| **DataCollection DLLs** | All available versions and where each comes from (built in, added by you, or a `DataCollection` folder next to the app). **Automatic** covers every game version that isn't listed. **Add DLL…** adds a DLL for one game version; the version is read from a file name like `DataCollection_1.19.5.dll`. Added DLLs can be removed again. |
 | **Library & live monitoring** | Automatic saving, how often the live file is checked, how often a running game is saved. |
 | **Graphs** | Nation names or tags, same colour per country, default smoothing. |
 | **Nation groups** | Keep Axis and Allies, or define your own groups (for example multiplayer teams: `Team 1: GER ITA JAP`). Groups decide the columns of the **Theatre** page and what the Factions buttons add up. |
@@ -227,6 +227,7 @@ Settings, the game library and DLLs you added are kept in the app's data folder,
 | `library.sqlite3` | Game library |
 | `settings.json` | Settings |
 | `DataCollection/` | DLLs you added |
+| `datacollection.log` | What the automatic DLL found and recorded in the last game session. Useful when reporting a problem. |
 
 To keep the library or settings somewhere else, for example in a synced folder, set the environment
 variable `HOI4_ANALYZER_LIBRARY` or `HOI4_ANALYZER_SETTINGS` to the full path of the file to use.

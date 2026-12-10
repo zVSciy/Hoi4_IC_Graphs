@@ -33,9 +33,9 @@ For larger changes, please discuss the idea in an issue before writing code.
 4. Run the same checks as CI:
 
    ```sh
-   cargo fmt
-   cargo clippy --locked --all-targets -- -D warnings
-   cargo test --locked
+   cargo fmt --all
+   cargo clippy --locked --workspace --all-targets -- -D warnings
+   cargo test --locked --workspace
    ```
 
 5. If users will notice the change, add a line under **Unreleased** in
@@ -71,9 +71,9 @@ A unit test checks both rules. Tags without a built-in name fall back to the gam
 
 ### A new HOI4 version
 
-Supporting a new game version needs a matching DataCollection DLL, not a code change. Maintainers
-add `DataCollection/DataCollection_<version>.dll`; users can add a DLL themselves in
-**Settings → DataCollection DLLs → Add DLL…**.
+Normally nothing has to be done: `DataCollection_auto.dll` finds what it needs in the game itself.
+If it refuses a new version, [docs/DATACOLLECTION_UPDATE.md](docs/DATACOLLECTION_UPDATE.md)
+explains how to find out why and fix it.
 
 ### Documentation and screenshots
 

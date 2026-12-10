@@ -61,7 +61,13 @@ fn embed_dlls() {
             if !name.to_ascii_lowercase().ends_with(".dll") {
                 continue;
             }
-            let Some(version) = extract_version(&name) else {
+            // `DataCollection_auto.dll` works for any version (`inject::AUTO`).
+            let version = if name.to_ascii_lowercase().ends_with("_auto.dll") {
+                Some("auto".to_owned())
+            } else {
+                extract_version(&name)
+            };
+            let Some(version) = version else {
                 println!("cargo:warning=skipping {name}: no version number in file name");
                 continue;
             };
